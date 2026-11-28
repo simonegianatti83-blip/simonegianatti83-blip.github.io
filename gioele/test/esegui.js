@@ -22,7 +22,7 @@ const PROVE = {
   "documenti-personali": ["categoria=tessera", "RSSGLE24C14I829W", "categoria=nascita", "data=2024-03-20"],
   "crescita": ["peso nascita 3,3464 kg: 50°", "peso 12 mesi 9,6479 (atteso 50°): 50°", "testa nascita 34,46 (50°): 50°"],
   "salute": ["esa1: ✓", "bil1: ✓", "dose precompilata: 2,5 ml", "avviso: ⚠️", "Importo letto: 11,40", "pdf emergenze nel visualizzatore: true", "PDF pronto"],
-  "pannolini": ["avviso feci chiare: Feci molto chiare", "dettagli cacca nascosti con sola pipì: true", '"pipi":1,"cacca":1'],
+  "pannolini": ["avviso feci chiare: Feci molto chiare", "dettagli cacca nascosti con sola pipì: true", '"pipi":1,"cacca":1', "cacca 30 ore fa: ok48 | ok, entro le 48 ore", "cacca 50 ore fa: allarme | nessuna cacca da più di 48 ore"],
   "pasti-seni": ["campo ora di fine presente: 0", "seno entrambi sx 12 dx 15 primo dx fine 09:27", "seno sx sx 20 dx null primo - fine 13:30", "seno dx sx null dx 18 primo - fine 00:08", "Totale: 27 minuti (sinistro 12′ + destro 15′)", "riaperta: sx 12 dx 15", "cronometro: sx 8 dx 12 | primo dx"],
   "moduli-errori": ["campo evidenziato: minSx", "messaggio visibile: true", "scritto 55: 55", "3) dopo Invio foglio aperto: true", "4) dopo Salva foglio aperto: false", "campo: minSx"],
   "peso": ["+80 g", "rispetto al 24 nov 2026", "−4,6%", "calo oltre il 10%"],

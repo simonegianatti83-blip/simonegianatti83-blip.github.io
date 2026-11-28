@@ -266,6 +266,19 @@ const PIPI_MIN_24H = 1;
 const pipiAttese = () => PIPI_MIN_24H;
 /* l'avviso ha senso solo se i pannolini si segnano da almeno 24 ore */
 const tracciatoDa24h = () => { const l = pannoliniOrd(); return l.length > 0 && Date.now() - daOraLocale(l[l.length - 1].quando) >= 864e5; };
+/* indicazione della pediatra: 1 cacca ogni 24-48 ore è ancora nella norma; oltre le 48 ore si avvisa */
+const CACCA_MAX_ORE = 48;
+function statoCacca(ora = Date.now()) {
+  const l = pannoliniOrd(), u = l.find(x => x.cacca);
+  const daQuando = l.length ? ora - daOraLocale(l[l.length - 1].quando) : 0;   // da quanto si segnano i pannolini
+  const ore = u ? (ora - daOraLocale(u.quando)) / 36e5 : null;
+  const troppo = ore != null ? ore >= CACCA_MAX_ORE : daQuando >= CACCA_MAX_ORE * 36e5;
+  return { ore, livello: troppo ? "allarme" : ore == null ? "" : ore < 24 ? "ok" : "ok48" };
+}
+function chipCacca(st = statoCacca()) {
+  return st.livello === "allarme" ? `<span class="chip warn">nessuna cacca da più di ${CACCA_MAX_ORE} ore</span>`
+    : st.livello === "ok48" ? `<span class="chip ok">ok, entro le ${CACCA_MAX_ORE} ore</span>` : st.livello === "ok" ? `<span class="chip ok">ok</span>` : "";
+}
 function pannoliniGiorno(iso) {
   const l = pannoliniOrd().filter(x => x.quando.startsWith(iso)).reverse();
   return { lista: l, pipi: l.filter(x => x.pipi).length, cacca: l.filter(x => x.cacca).length };
@@ -320,10 +333,11 @@ function boxPannolini() {
   return `<div class="card"><b>🧷 Pannolini</b>
       <div class="btns"><button type="button" class="btn pri" data-act="pannolino-rapido" data-tipo="pipi">💧 Pipì</button><button type="button" class="btn pri" data-act="pannolino-rapido" data-tipo="cacca">💩 Cacca</button><button type="button" class="btn" data-act="pannolino-rapido" data-tipo="entrambi">💧💩 Entrambe</button><button type="button" class="btn sm" data-act="nuovo-pannolino">✏️ Con dettagli</button></div>
       <div class="slot"><span>Oggi</span><b>💧 ${oggi.pipi} · 💩 ${oggi.cacca}</b></div>
-      <div class="slot"><span>Ultime 24 ore</span><b>💧 ${pipi24} ${att && pipi24 < att && tracciatoDa24h() ?`<span class="chip bad">nessuna pipì da 24 ore</span>` : pipi24 ? `<span class="chip ok">ok</span>` : ""} · 💩 ${cacca24}</b></div>
+      <div class="slot"><span>Ultime 24 ore</span><b>💧 ${pipi24} ${att && pipi24 < att && tracciatoDa24h() ?`<span class="chip bad">nessuna pipì da 24 ore</span>` : pipi24 ? `<span class="chip ok">ok</span>` : ""} · 💩 ${cacca24} ${chipCacca()}</b></div>
       ${ultimaPipi || ultimaCacca ? `<div class="slot"><span>Ultima</span><b>${ultimaPipi ? `💧 ${traQuanto(Date.now() - daOraLocale(ultimaPipi.quando))} fa` : ""}${ultimaPipi && ultimaCacca ? " · " : ""}${ultimaCacca ? `💩 ${traQuanto(Date.now() - daOraLocale(ultimaCacca.quando))} fa` : ""}</b></div>` : ""}
+      ${statoCacca().livello === "allarme" ? `<div class="notice warn small">💩 Nessuna cacca segnata da più di ${CACCA_MAX_ORE} ore: se Gioele è teso, piange o mangia meno, sentite la pediatra.</div>` : ""}
       ${allarme ? `<div class="notice bad small">Negli ultimi giorni avete segnato feci ${allarme.colore === "chiaro" ? "molto chiare" : "con sangue"}: se non l'avete già fatto, sentite la pediatra.</div>` : ""}
-      <div class="tiny" style="margin-top:6px">Ci vuole almeno 1 pipì ogni 24 ore: se passano 24 ore senza, senti la pediatra. Le prime cacche sono scure (meconio), poi verdi e dal 4°-5° giorno gialle. Pochi pannolini bagnati o feci chiare: senti la pediatra.</div>
+      <div class="tiny" style="margin-top:6px">Ci vuole almeno 1 pipì ogni 24 ore: se passano 24 ore senza, senti la pediatra. Per la pediatra 1 cacca ogni 24-48 ore è nella norma: oltre le 48 ore l'app avvisa. Le prime cacche sono scure (meconio), poi verdi e dal 4°-5° giorno gialle. Pochi pannolini bagnati o feci chiare: senti la pediatra.</div>
     </div>`;
 }
 
@@ -467,7 +481,7 @@ async function segnaVitaminaD() {
 function cardHomePasti() {
   if (!S.profilo.nascita || giorniDiVita() > 400) return "";
   const r = regolaPasti(), oggi = giornata(oggiISO()), ultimo = pastiOrd()[0], p = poppataInCorso();
-  return `${rigaProssimoPasto(true)}${cardVitaminaD()}<div class="notice info small" data-act="vai-salute" data-sez="pasti" style="cursor:pointer">🍼 <b>Ultime 24 ore: 🤱 ${ultime24().poppate} poppate (indicate ~${ultime24().poppateIndicate}) · 🍼 ${ultime24().biberon}/${r.pastiMin} biberon di formula</b>${oggi.ml ? ` · oggi ${oggi.ml} ml` : ""} · indicati <b>${mlPerPasto()} ml</b> a pasto (${etGiorno()})${ultimo ? `<br>Ultimo pasto: ${traQuanto(Date.now() - daOraLocale(ultimo.quando))} fa` : ""}<br>🧷 Oggi 💧 ${pannoliniGiorno(oggiISO()).pipi} pipì · 💩 ${pannoliniGiorno(oggiISO()).cacca} cacche${p ? `<br>⏱️ Poppata in corso (seno ${p.seno === "sx" ? "sinistro" : "destro"})` : ""}</div>`;
+  return `${rigaProssimoPasto(true)}${cardVitaminaD()}<div class="notice info small" data-act="vai-salute" data-sez="pasti" style="cursor:pointer">🍼 <b>Ultime 24 ore: 🤱 ${ultime24().poppate} poppate (indicate ~${ultime24().poppateIndicate}) · 🍼 ${ultime24().biberon}/${r.pastiMin} biberon di formula</b>${oggi.ml ? ` · oggi ${oggi.ml} ml` : ""} · indicati <b>${mlPerPasto()} ml</b> a pasto (${etGiorno()})${ultimo ? `<br>Ultimo pasto: ${traQuanto(Date.now() - daOraLocale(ultimo.quando))} fa` : ""}<br>🧷 Oggi 💧 ${pannoliniGiorno(oggiISO()).pipi} pipì · 💩 ${pannoliniGiorno(oggiISO()).cacca} cacche${statoCacca().livello === "allarme" ? ` · <b>⚠️ nessuna cacca da più di ${CACCA_MAX_ORE} ore</b>` : ""}${p ? `<br>⏱️ Poppata in corso (seno ${p.seno === "sx" ? "sinistro" : "destro"})` : ""}</div>`;
 }
 async function azionePasti(act, b) {
   switch (act) {

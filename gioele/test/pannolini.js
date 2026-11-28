@@ -28,5 +28,10 @@ const { chromium, devices } = require('playwright');
   await p.click('[data-act=riepilogo]'); await p.click('#btnCreaRiep');
   await p.waitForFunction(() => /PDF pronto|Non sono riuscito/.test(document.querySelector('#boxRiepilogo').textContent), null, { timeout: 60000 });
   { const b64 = await p.evaluate(async () => { const a = new Uint8Array(await ultimoRiepilogo.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s); }); require('fs').writeFileSync('riep_pann.pdf', Buffer.from(b64, 'base64')); }
+  // cacca: 30 ore fa = ancora nel range; 50 ore fa = avviso
+  await p.evaluate(async () => { const t = h => oraLocale(new Date(Date.now() - h * 36e5)); S.pannolini = [{ id: 'k1', quando: t(60), pipi: true, updatedAt: 1 }, { id: 'k2', quando: t(30), cacca: true, updatedAt: 1 }, { id: 'k3', quando: t(2), pipi: true, updatedAt: 1 }]; await salva(false); render(); });
+  console.log('cacca 30 ore fa:', await p.evaluate(() => statoCacca().livello + ' | ' + chipCacca().replace(/<[^>]+>/g, '')));
+  await p.evaluate(async () => { S.pannolini.find(x => x.id === 'k2').quando = oraLocale(new Date(Date.now() - 50 * 36e5)); await salva(false); render(); });
+  console.log('cacca 50 ore fa:', await p.evaluate(() => statoCacca().livello + ' | ' + chipCacca().replace(/<[^>]+>/g, '')));
   console.log('errori:', errs); await b.close();
 })();
