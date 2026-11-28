@@ -21,7 +21,7 @@ const { chromium, devices } = require('playwright');
   // crescita
   await p.evaluate(() => { sezSalute = 'crescita'; render(); });
   const c = p.locator('.grafico').first();
-  await c.locator('circle[data-tip]').last().click({ force: true });
+  await c.locator('circle[data-tip]').last().dispatchEvent('click');
   console.log('crescita punto:', (await c.locator('.tipG').textContent()).trim());
   // febbre
   await p.evaluate(() => { sezSalute = 'febbre'; render(); });

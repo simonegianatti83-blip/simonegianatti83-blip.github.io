@@ -1033,7 +1033,7 @@ function vVisite() {
     </select>
   </div>
   ${l.length ? l.map(rigaVisita).join("") : `<div class="empty">Nessuna visita ${filtroVis.quando === "future" ? "in programma" : "trovata"}.</div>`}
-  <div class="btns"><button type="button" class="btn" data-act="nuova-visita-ost">🤱 Ostetrica a domicilio</button><button type="button" class="btn" data-act="nuova-visita-cons">🏡 Consultorio</button><button type="button" class="btn" data-act="importa-cal">📥 Importa visite dal mio Google Calendar</button></div>`;
+  <div class="btns"><button type="button" class="btn" data-act="nuova-visita-ost">🤱 Ostetrica a domicilio</button><button type="button" class="btn" data-act="nuova-visita-cons">🏡 Consultorio</button><button type="button" class="btn" data-act="resoconto-pasti">📄 PDF pasti e pannolini per l'ostetrica</button><button type="button" class="btn" data-act="importa-cal">📥 Importa visite dal mio Google Calendar</button></div>`;
 }
 
 function vDocumenti() {
@@ -1175,7 +1175,7 @@ function vImpostazioni() {
     ${cid ? `<div class="btns"><button type="button" class="btn sm bad" data-act="scollega">Scollega Google da questo telefono</button></div>` : ""}
   </div>
   </div></div>
-  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v34</div>`;
+  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v35</div>`;
 }
 function istruzioniGoogle() {
   return `<ol class="steps small">
@@ -1256,6 +1256,7 @@ function formVisita(v = {}, preset = {}) {
       <div class="btns">
         <button type="button" class="btn sm" data-act="doc-per-visita" data-id="${v.id}">+ Aggiungi referto / documento</button>
         <button type="button" class="btn sm" data-act="condividi-visita" data-id="${v.id}">💬 Invia a Silvia</button>
+        ${["ostetrica", "consultorio"].includes(v.tipo) ? `<button type="button" class="btn sm" data-act="resoconto-pasti">📄 PDF pasti e pannolini</button>` : ""}
         ${v.data && v.ora && !googleAttivo() ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(linkCalendarioGoogle(v))}">📅 Aggiungi a Google Calendar</a>` : ""}
       </div>` : ""}
   `, `${!nuova ? `<button type="button" class="btn bad" data-act="elimina-visita" data-id="${v.id}">Elimina</button><span style="flex:1"></span>` : ""}

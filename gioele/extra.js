@@ -253,18 +253,20 @@ function infoGrafico(id, grande = false) {
   }
   return null;
 }
+const TIP_G = {};   // ultimo valore toccato per ogni grafico (resta anche quando la pagina si ridisegna)
+const tipTesto = id => TIP_G[id] ? "📍 " + esc(TIP_G[id]) : "👆 Tocca una barra o un punto per vedere il valore.";
 const legendaHtml = i => `<div class="tiny" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 6px">${i.legenda.map(([s, t]) => `<span>${s}${t}</span>`).join("")}</div>`;
 function cardGrafico(id) {
   const i = infoGrafico(id); if (!i) return "";
   return `<div class="card grafico" data-act="grafico-apri" data-g="${esc(id)}" style="padding:10px 10px 8px;cursor:pointer">
     <div style="display:flex;gap:8px;align-items:baseline"><b style="flex:1">📊 ${esc(i.titolo)}</b><span class="tiny" style="color:var(--brand);white-space:nowrap">Ingrandisci ⤢</span></div>
     ${legendaHtml(i)}${i.svg}
-    <div class="tipG small" style="min-height:1.4em;margin-top:4px;color:var(--ink-2)">👆 Tocca una barra o un punto per vedere il valore.</div></div>`;
+    <div class="tipG small" style="min-height:1.4em;margin-top:4px;color:var(--ink-2)">${tipTesto(id)}</div></div>`;
 }
 function apriGrafico(id) {
   const i = infoGrafico(id, true); if (!i) return;
   const t = i.tabella;
-  apriSheet(i.titolo, `<div class="grafico">${legendaHtml(i)}${i.svg}
+  apriSheet(i.titolo, `<div class="grafico" data-g="${esc(id)}">${legendaHtml(i)}${i.svg}
     <div class="tipG small" style="min-height:1.4em;margin:4px 0 8px;color:var(--ink-2)">👆 Tocca una barra o un punto per vedere il valore.</div></div>
     <div class="notice info small"><b>Cosa rappresenta</b><br>${i.spiega}</div>
     ${t.length > 1 ? `<div style="overflow-x:auto;margin-top:10px"><table class="tab"><thead><tr>${t[0].map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${t.slice(1).map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="tiny" style="margin-top:8px">Nessun dato ancora.</div>`}`,
@@ -273,8 +275,9 @@ function apriGrafico(id) {
 /* tocco su una barra o un punto: mostra il valore sotto il grafico (senza aprire la versione grande) */
 document.addEventListener("click", e => {
   const el = e.target.closest && e.target.closest("[data-tip]"); if (!el) return;
-  const box = el.closest(".grafico")?.querySelector(".tipG"); if (!box) return;
+  const gr = el.closest(".grafico"), box = gr?.querySelector(".tipG"); if (!box) return;
   e.stopPropagation(); e.preventDefault();
+  if (gr.dataset.g && !gr.closest("dialog")) TIP_G[gr.dataset.g] = el.getAttribute("data-tip");
   box.innerHTML = "📍 " + esc(el.getAttribute("data-tip"));
   el.closest("svg").querySelectorAll("[data-tip]").forEach(x => x.setAttribute("fill", "transparent"));
   el.setAttribute("fill", "rgba(232,89,12,.14)");
@@ -431,6 +434,7 @@ async function azioneExtra(act, b, e) {
   switch (act) {
     case "notte-apri": apriNotte(); return true;
     case "grafico-apri": apriGrafico(b.dataset.g); return true;
+    case "resoconto-pasti": formResocontoPasti(); return true;
     case "tema": ls.set("tema", b.dataset.tema); applicaTema(); render(); toast(TEMI[b.dataset.tema]); return true;
     case "notte-chiudi": chiudiNotte(); return true;
     case "notte-poppata": avviaPoppata(b.dataset.seno); disegnaNotte(); return true;
