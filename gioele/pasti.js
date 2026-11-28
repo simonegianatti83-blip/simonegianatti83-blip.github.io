@@ -122,6 +122,7 @@ function graficoPasti(giorni = 7, { larg = 380, alt = 190, perStampa = false } =
     if (g.obiettivo) { const a = Y(g.obiettivo * r.pastiMax), b = Y(g.obiettivo * r.pastiMin); s += `<rect x="${x + 2}" y="${a}" width="${bw - 4}" height="${Math.max(1, b - a)}" fill="${c.o}" fill-opacity=".18"/>`; }
     if (g.ml) s += `<rect x="${x + bw * .2}" y="${Y(g.ml)}" width="${bw * .6}" height="${pt + H - Y(g.ml)}" rx="3" fill="${c.b}"/>`;
     s += `<text x="${x + bw / 2}" y="${alt - 20}" font-size="10" text-anchor="middle" fill="${c.t}">${d.getDate()}/${d.getMonth() + 1}</text><text x="${x + bw / 2}" y="${alt - 7}" font-size="10" text-anchor="middle" fill="${c.t}">${nPasti(g.n)}</text>`;
+    if (!perStampa) s += `<rect x="${x}" y="${pt}" width="${bw}" height="${alt - pt}" fill="transparent" style="cursor:pointer" data-tip="${esc(`${dataBreve(g.iso)} (${etGiorno(g.iso)}): 🤱 ${g.poppate} poppate${g.minuti ? ` (${g.minuti} min)` : ""} · 🍼 ${g.rinforzi} biberon${g.ml ? ` = ${g.ml} ml` : ""}${g.obiettivo ? ` · indicati ${g.obiettivo * r.pastiMin}–${g.obiettivo * r.pastiMax} ml (${g.obiettivo} ml per biberon)` : ""}`)}"/>`;
   });
   return s + `</svg>`;
 }
@@ -147,12 +148,12 @@ function vPasti() {
       <div class="slot"><span>Oggi</span><b>🤱 ${oggi.poppate} poppate${oggi.minuti ? ` (${oggi.minuti} min)` : ""} · 🍼 ${oggi.rinforzi} biberon${oggi.ml ? ` (${oggi.ml} ml)` : ""}</b></div>
       ${ultimo ? `<div class="slot"><span>Ultimo pasto</span><b>${traQuanto(da)} fa (${ultimo.quando.slice(11)})</b></div>` : ""}
       ${ultimo ? `<div style="margin-top:8px">${rigaProssimoPasto(true)}</div>` : ""}
-      <div class="btns"><button type="button" class="btn pri" data-act="nuovo-pasto">🍼 Segna un pasto</button>${ultimo ? `<button type="button" class="btn" data-act="ripeti-pasto">🔁 Ripeti l'ultimo</button>` : ""}<button type="button" class="btn sm" data-act="pasti-regola">⚙️ Regola</button><button type="button" class="btn sm" data-act="notte-apri">🌙 Notte</button></div>
+      <div class="btns"><button type="button" class="btn pri" data-act="nuovo-pasto">🍼 Segna un pasto</button>${ultimo ? `<button type="button" class="btn" data-act="ripeti-pasto">🔁 Ripeti l'ultimo</button>` : ""}<button type="button" class="btn sm" data-act="pasti-regola">⚙️ Regola</button><button type="button" class="btn sm" data-act="resoconto-pasti">📄 PDF per l'ostetrica</button><button type="button" class="btn sm" data-act="notte-apri">🌙 Notte</button></div>
     </div>
     ${boxCronometro()}
     ${boxPannolini()}
     ${cardStatistichePasti()}
-    <div class="card" style="padding:8px">${graficoPasti(7)}<div class="tiny" style="padding:0 6px">Barre: ml di rinforzo al giorno. Fascia arancione: formula indicata dalla regola (${r.pastiMin}–${r.pastiMax} biberon × ml per biberon).</div></div>
+    ${cardGrafico("pasti")}
     </div><div class="col">
     ${giorni.map(g => { const pn = pannoliniGiorno(g.iso);
       const voci = [...g.pasti.map(p => ({ q: p.quando, html: `<div class="slot" data-act="apri-pasto" data-id="${p.id}" style="cursor:pointer"><span><b>${orarioPasto(p)}</b> ${esc(descr(p))}${p.chi ? `<br><span class="tiny">${esc(p.chi)}</span>` : ""}</span>${p.ml && g.obiettivo ? `<span class="chip ${p.ml >= g.obiettivo ? "ok" : ""}">${p.ml}/${g.obiettivo}</span>` : ""}</div>` })),

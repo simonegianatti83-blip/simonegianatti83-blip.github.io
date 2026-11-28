@@ -102,7 +102,7 @@ function testoConfronto(c, breve = false) {
 
 /* grafico SVG: curve dei percentili + punti di Gioele */
 function graficoCrescita(ind, { larg = 380, alt = 270, perStampa = false } = {}) {
-  const punti = misureOrd().filter(m => m[ind]).map(m => ({ g: giorniDiVita(m.data), v: m[ind] })).filter(p => p.g != null && p.g >= 0 && p.g <= 1856);
+  const punti = misureOrd().filter(m => m[ind]).map(m => ({ g: giorniDiVita(m.data), v: m[ind], data: m.data })).filter(p => p.g != null && p.g >= 0 && p.g <= 1856);
   const oggiG = giorniDiVita() ?? 0;
   const maxG = Math.min(1856, Math.max(92, Math.ceil((Math.max(oggiG, ...punti.map(p => p.g)) + 45) / 30.4375) * 30.4375));
   const passi = []; for (let g = 0; g <= maxG; g += maxG > 400 ? 14 : 3) passi.push(Math.round(g));
@@ -123,7 +123,8 @@ function graficoCrescita(ind, { larg = 380, alt = 270, perStampa = false } = {})
     const u = c.pts[c.pts.length - 1]; s += `<text x="${pl + W + 3}" y="${Y(u[1]) + 4}" font-size="10" fill="${col.testo}">${c.et}</text>`;
   }
   if (punti.length > 1) s += `<polyline fill="none" stroke="${col.punto}" stroke-width="2" points="${punti.map(p => X(p.g).toFixed(1) + "," + Y(p.v).toFixed(1)).join(" ")}"/>`;
-  for (const p of punti) s += `<circle cx="${X(p.g)}" cy="${Y(p.v)}" r="4.5" fill="${col.punto}" stroke="#fff" stroke-width="1.5"/>`;
+  for (const p of punti) s += `<circle cx="${X(p.g)}" cy="${Y(p.v)}" r="4.5" fill="${col.punto}" stroke="#fff" stroke-width="1.5"/>`
+    + (perStampa ? "" : `<circle cx="${X(p.g)}" cy="${Y(p.v)}" r="13" fill="transparent" style="cursor:pointer" data-tip="${esc(`${dataBreve(p.data)} (${etaAlGiorno(p.g)}): ${fmt(p.v, ind === "peso" ? 3 : 1).replace(/0+$/, "").replace(/,$/, "")} ${IND[ind].unita} · ${percentile(ind, p.g, p.v)?.testo || ""}`)}"/>`);
   s += `<text x="${pl}" y="${pt + 10}" font-size="11" fill="${col.testo}">${IND[ind].unita}</text></svg>`;
   return s;
 }
@@ -135,16 +136,18 @@ function vCrescita() {
   const righe = m.slice().reverse().map(x => {
     const g = giorniDiVita(x.data);
     const cell = k => x[k] ? `${fmt(x[k], k === "peso" ? 2 : 1)}<br><span class="tiny">${percentile(k, g, x[k])?.testo || ""}</span>${k === "peso" ? (() => { const c = confrontoPeso(x.data, x.peso, x.id); return c?.prec ? `<br><span class="tiny">${testoConfronto(c, true)}${c.giorni > 0 ? ` in ${c.giorni} g` : ""}</span>` : ""; })() : ""}` : "–";
-    return `<tr data-act="apri-misura" data-id="${x.id}" style="cursor:pointer"><td>${dataBreve(x.data)}<br><span class="tiny">${etaAlGiorno(g)}</span></td><td>${cell("peso")}</td><td>${cell("lunghezza")}</td><td>${cell("testa")}</td></tr>`;
+    const doppia = m.filter(y => y.data === x.data).length > 1;
+    return `<tr data-act="apri-misura" data-id="${x.id}" style="cursor:pointer${doppia ? ";background:var(--warn-soft)" : ""}"><td>${dataBreve(x.data)}${doppia ? " ⚠️" : ""}<br><span class="tiny">${etaAlGiorno(g)}</span></td><td>${cell("peso")}</td><td>${cell("lunghezza")}</td><td>${cell("testa")}</td><td style="width:44px;text-align:center"><button type="button" class="btn sm" data-act="elimina-misura" data-id="${x.id}" aria-label="Elimina le misure del ${dataBreve(x.data)}" title="Elimina" style="padding:6px 8px">🗑️</button></td></tr>`;
   }).join("");
   return `<div class="card">
       ${ultima ? `<div class="small muted">Ultima misura: ${dataBreve(ultima.data)} (${etaAlGiorno(giorniDiVita(ultima.data))})</div>${(() => { const up = misureOrd().filter(m => m.peso).pop(); const c = up && confrontoPeso(up.data, up.peso, up.id); const t = testoConfronto(c); return t ? `<div class="small" style="margin-top:6px">⚖️ Ultimo peso ${fmt(up.peso, 3).replace(/0+$/, "").replace(/,$/, "")} kg (${dataBreve(up.data)}): ${t}</div>${c?.allaSettimana != null && giorniDiVita() <= 130 && (!c.nascita || c.percNascita >= 0) ? `<div class="tiny" style="margin-top:4px">Indicazione comune nei primi 3-4 mesi, dopo il recupero del peso di nascita: circa 150–200 g a settimana (circa 20–30 g al giorno). Ogni bambino ha il suo ritmo: valuta la pediatra.</div>` : ""}` : ""; })()}` : `<div class="small muted">Nessuna misura ancora. Inserisci quelle della nascita (le trovi nel foglio di dimissione) e di ogni controllo.</div>`}
       <div class="btns"><button type="button" class="btn pri" data-act="nuova-misura">📏 Aggiungi misure</button></div>
     </div>
     <div class="toolbar" style="gap:6px">${Object.entries(IND).map(([k, v]) => `<button type="button" class="btn sm ${sez === k ? "pri" : ""}" data-act="ind-crescita" data-ind="${k}">${v.nome.split(" /")[0].replace("Circonferenza della testa", "Testa")}</button>`).join("")}</div>
-    <div class="card" style="padding:8px">${graficoCrescita(sez)}
-      <div class="tiny" style="padding:0 6px">Curve OMS per maschi (3°, 15°, 50°, 85°, 97° percentile); in arancione Gioele. Il percentile indica quanti bambini su 100 della stessa età hanno un valore più basso.</div></div>
-    ${m.length ? `<div class="card" style="padding:6px 8px;overflow-x:auto"><table class="tab"><thead><tr><th>Data</th><th>Peso kg</th><th>Lungh. cm</th><th>Testa cm</th></tr></thead><tbody>${righe}</tbody></table></div>` : ""}
+    ${(() => { const doppi = [...new Set(m.map(x => x.data).filter((d, i, a) => a.indexOf(d) !== i))];
+      return doppi.length ? `<div class="notice warn small">⚠️ Più misure nello stesso giorno: <b>${doppi.map(dataBreve).join(", ")}</b>. Nella tabella in fondo tocca 🗑️ sulla riga sbagliata per eliminarla.</div>` : ""; })()}
+    ${cardGrafico("crescita:" + sez)}
+    ${m.length ? `<div class="card" style="padding:6px 8px;overflow-x:auto"><table class="tab"><thead><tr><th>Data</th><th>Peso kg</th><th>Lungh. cm</th><th>Testa cm</th><th></th></tr></thead><tbody>${righe}</tbody></table></div>` : ""}
     <div class="tiny">Standard di crescita OMS 2006 (0–5 anni). Valutare la crescita spetta alla pediatra: conta l'andamento nel tempo più del singolo percentile.</div>`;
 }
 function formMisura(x = {}) {
@@ -164,6 +167,18 @@ function formMisura(x = {}) {
     const dati = { data: f.elements.data.value, peso, lunghezza: num(f.elements.lunghezza.value), testa: num(f.elements.testa.value), note: f.elements.note.value.trim(), updatedAt: Date.now() };
     if (!dati.data) throw new Error("Indica la data");
     if (!dati.peso && !dati.lunghezza && !dati.testa) throw new Error("Inserisci almeno una misura");
+    /* stessa data di una misura già presente: si aggiorna quella invece di creare un doppione */
+    const gia = misureOrd().find(y => y.data === dati.data && y.id !== x.id);
+    if (gia && confirm(`Il ${dataBreve(dati.data)} c'è già una misura (${[gia.peso && fmt(gia.peso, 3).replace(/0+$/, "").replace(/,$/, "") + " kg", gia.lunghezza && fmt(gia.lunghezza, 1) + " cm", gia.testa && "testa " + fmt(gia.testa, 1) + " cm"].filter(Boolean).join(", ")}).\n\nOK = aggiorna quella con i nuovi valori (niente doppioni)\nAnnulla = salva comunque una misura in più`)) {
+      const unite = { ...dati };
+      for (const k of ["peso", "lunghezza", "testa", "note"]) if (!unite[k]) unite[k] = gia[k] ?? unite[k];
+      const c = unite.peso ? confrontoPeso(unite.data, unite.peso, gia.id) : null;
+      salvaVoce("misure", gia, unite);
+      if (x.id) Object.assign(S.misure.find(y => y.id === x.id) || {}, { deleted: true, updatedAt: Date.now() });
+      await salva();
+      toast(c?.prec ? `Misura del ${dataBreve(gia.data)} aggiornata · peso ${c.diff >= 0 ? "+" : "−"}${Math.abs(c.diff)} g dal ${dataBreve(c.prec.data)}` : `Misura del ${dataBreve(gia.data)} aggiornata`, 5000);
+      return;
+    }
     const c = dati.peso ? confrontoPeso(dati.data, dati.peso, x.id) : null;
     salvaVoce("misure", x, dati); await salva();
     toast(c?.prec ? `Misure salvate · peso ${c.diff >= 0 ? "+" : "−"}${Math.abs(c.diff)} g dal ${dataBreve(c.prec.data)}${c.giorni > 0 ? ` (${conSegno(c.alGiorno)} g al giorno)` : ""}` : "Misure salvate", 5000);
@@ -427,7 +442,7 @@ const SINTOMI = ["tosse", "raffreddore", "mal d'orecchio", "mal di gola", "vomit
 const diarioOrd = () => attivi("diario").sort((a, b) => b.quando.localeCompare(a.quando));
 function graficoFebbre(giorni = 7, { larg = 380, alt = 200, perStampa = false } = {}) {
   const da = Date.now() - giorni * 864e5;
-  const p = diarioOrd().filter(x => x.temp && daOraLocale(x.quando) >= da).map(x => ({ t: daOraLocale(x.quando).getTime(), v: x.temp })).sort((a, b) => a.t - b.t);
+  const p = diarioOrd().filter(x => x.temp && daOraLocale(x.quando) >= da).map(x => ({ t: daOraLocale(x.quando).getTime(), v: x.temp, x })).sort((a, b) => a.t - b.t);
   const dosi = attivi("dosi").map(x => daOraLocale(x.quando).getTime()).filter(t => t >= da);
   const pl = 38, pr = 10, pt = 10, pb = 26, W = larg - pl - pr, H = alt - pt - pb, a = Date.now();
   const yMin = 35.5, yMax = Math.max(40.5, ...p.map(x => x.v + .2));
@@ -440,13 +455,14 @@ function graficoFebbre(giorni = 7, { larg = 380, alt = 200, perStampa = false } 
   for (let i = 0; i <= giorni; i++) { const t = new Date(da + i * 864e5); t.setHours(0, 0, 0, 0); if (t.getTime() < da) continue; s += `<text x="${X(t.getTime())}" y="${alt - 8}" font-size="10" text-anchor="middle" fill="${c.t}">${t.getDate()}/${t.getMonth() + 1}</text>`; }
   for (const t of dosi) s += perStampa ? `<path d="M${X(t) - 4} ${pt + H} l4 -8 l4 8z" fill="${c.d}"/>` : `<text x="${X(t)}" y="${pt + H - 3}" font-size="12" text-anchor="middle">💊</text>`;
   if (p.length > 1) s += `<polyline fill="none" stroke="${c.l}" stroke-width="2" points="${p.map(x => X(x.t).toFixed(1) + "," + Y(x.v).toFixed(1)).join(" ")}"/>`;
-  for (const x of p) s += `<circle cx="${X(x.t)}" cy="${Y(x.v)}" r="4" fill="${x.v >= 38 ? c.f : c.l}" stroke="#fff" stroke-width="1.2"/>`;
+  for (const x of p) s += `<circle cx="${X(x.t)}" cy="${Y(x.v)}" r="4" fill="${x.v >= 38 ? c.f : c.l}" stroke="#fff" stroke-width="1.2"/>`
+    + (perStampa ? "" : `<circle cx="${X(x.t)}" cy="${Y(x.v)}" r="13" fill="transparent" style="cursor:pointer" data-tip="${esc(`${quandoBreve(x.x.quando)}: ${fmt(x.v, 1)}°${x.v >= 38 ? " (febbre)" : ""}${(x.x.sintomi || []).length ? " · " + x.x.sintomi.join(", ") : ""}`)}"/>`);
   return s + `</svg>`;
 }
 function vFebbre() {
   const d = diarioOrd();
   return `<div class="btns" style="margin-top:0"><button type="button" class="btn pri" data-act="nuova-febbre">🌡️ Misura / sintomo</button><button type="button" class="btn" data-act="nuova-dose">💊 Farmaco</button></div>
-    <div class="card" style="padding:8px;margin-top:12px">${graficoFebbre(7)}<div class="tiny" style="padding:0 6px">Ultimi 7 giorni · 💊 = dose di farmaco registrata</div></div>
+    <div style="margin-top:12px">${cardGrafico("febbre")}</div>
     ${d.length ? d.slice(0, 50).map(x => `<button class="item" data-act="apri-febbre" data-id="${x.id}"><div class="ico" style="font-size:15px;font-weight:800;${x.temp >= 38 ? "background:var(--bad-soft);color:var(--bad)" : ""}">${x.temp ? fmt(x.temp, 1) + "°" : "📝"}</div><div class="grow"><div class="t">${quandoBreve(x.quando)}</div><div class="m">${esc([(x.sintomi || []).join(", "), x.note].filter(Boolean).join(" · ") || (x.temp ? "temperatura" : ""))}</div></div></button>`).join("") : `<div class="empty">Nessuna annotazione. Quando Gioele sta poco bene, segna qui temperatura e sintomi: alla pediatra servirà sapere com'è andata.</div>`}
     <div class="tiny">Nel neonato sotto i 3 mesi una temperatura di 38° o più va sempre segnalata subito alla pediatra o alla guardia medica.</div>`;
 }
@@ -771,6 +787,13 @@ async function azioneSalute(act, b, e) {
     case "emergenza": e.preventDefault(); schedaEmergenza(); return true;
     case "emergenza-testo": condividi({ titolo: "Scheda emergenze Gioele", testo: testoEmergenza() }); return true;
     case "emergenza-pdf": b.disabled = true; try { await pdfEmergenza(); } catch (err) { toast(err.message, 4000); } finally { b.disabled = false; } return true;
+    case "elimina-misura": {
+      const x = S.misure.find(v => v.id === id); if (!x) return true;
+      const desc = [x.peso && fmt(x.peso, 3).replace(/0+$/, "").replace(/,$/, "") + " kg", x.lunghezza && fmt(x.lunghezza, 1) + " cm", x.testa && "testa " + fmt(x.testa, 1) + " cm"].filter(Boolean).join(", ");
+      if (!confirm(`Eliminare la misura del ${dataBreve(x.data)}${desc ? ` (${desc})` : ""}?`)) return true;
+      Object.assign(x, { deleted: true, updatedAt: Date.now() });
+      await salva(); toast("🗑️ Misura eliminata"); return true;
+    }
     case "elimina-voce": {
       const col = b.dataset.col, x = S[col].find(v => v.id === id); if (!x) return true;
       if (!confirm("Eliminare questa voce?")) return true;
