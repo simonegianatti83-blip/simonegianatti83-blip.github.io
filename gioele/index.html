@@ -1175,7 +1175,7 @@ function vImpostazioni() {
     ${cid ? `<div class="btns"><button type="button" class="btn sm bad" data-act="scollega">Scollega Google da questo telefono</button></div>` : ""}
   </div>
   </div></div>
-  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v33</div>`;
+  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v34</div>`;
 }
 function istruzioniGoogle() {
   return `<ol class="steps small">
@@ -1901,7 +1901,7 @@ document.addEventListener("click", async e => {
   }
 });
 document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => vai(b.dataset.tab)));
-const AZIONI_SCRITTURA = new Set(["nuova-visita", "nuova-visita-ost", "nuova-visita-cons", "nuova-visita-ped", "nota-consulto", "nuova-chiusura", "togli-chiusura", "aggiungi-domanda", "domanda-fatta", "nuova-misura", "nuova-dose",
+const AZIONI_SCRITTURA = new Set(["nuova-visita", "elimina-misura", "nuova-visita-ost", "nuova-visita-cons", "nuova-visita-ped", "nota-consulto", "nuova-chiusura", "togli-chiusura", "aggiungi-domanda", "domanda-fatta", "nuova-misura", "nuova-dose",
   "nuova-febbre", "nuova-spesa", "nuovo-pers", "doc-per-visita", "farmaci-abituali", "scatta-nuovo", "pdf-nuovo", "condividi-silvia", "importa", "importa-cal", "nuova-visita-bil", "elimina-voce", "nuovo-pasto", "vitd-data", "ripeti-pasto", "sonno-dorme", "sonno-sveglio", "sonno-nuovo", "pg-spunta", "notte-poppata", "notte-fine-poppata", "notte-biberon", "notte-ripeti", "notte-pann", "pannolino-rapido", "nuovo-pannolino", "poppata-avvia", "poppata-cambia", "poppata-fine", "pasti-regola", "pasti-nascita", "elimina-visita", "elimina-doc"]);
 function vai(tab) { vista = tab; ls.set("tab", tab); render(); window.scrollTo(0, 0); }
 $("#fab").addEventListener("click", () => {

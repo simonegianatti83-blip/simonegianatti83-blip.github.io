@@ -216,6 +216,70 @@ try { applicaTema(); } catch (e) { console.warn(e); }
 setInterval(() => { try { applicaTema(); } catch {} }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) try { applicaTema(); } catch {} });
 
+/* =====================================================================
+   GRAFICI CLICCABILI: titolo, legenda, valori al tocco, versione grande
+   ===================================================================== */
+const ARANCIO = "#E8590C";
+const sw = (col, tipo = "barra") => tipo === "linea" ? `<span style="display:inline-block;width:18px;height:0;border-top:3px solid ${col};vertical-align:middle;margin-right:5px"></span>`
+  : tipo === "tratto" ? `<span style="display:inline-block;width:18px;height:0;border-top:2px dashed ${col};vertical-align:middle;margin-right:5px"></span>`
+  : tipo === "punto" ? `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${col};vertical-align:middle;margin-right:5px"></span>`
+  : tipo === "fascia" ? `<span style="display:inline-block;width:14px;height:12px;background:${col};opacity:.3;vertical-align:middle;margin-right:5px"></span>`
+  : tipo === "emoji" ? `<span style="margin-right:4px">${col}</span>`
+  : `<span style="display:inline-block;width:10px;height:14px;border-radius:2px;background:${col};vertical-align:middle;margin-right:5px"></span>`;
+function infoGrafico(id, grande = false) {
+  const dim = grande ? { larg: 380, alt: 300 } : {};
+  if (id === "pasti") {
+    const r = regolaPasti(), giorni = grande ? 14 : 7;
+    const gg = []; for (let i = 0; i < giorni; i++) { const g = giornata(oggiISO(new Date(Date.now() - i * 864e5))); if (g.n || i === 0) gg.push(g); }
+    return { titolo: `Latte di formula al giorno (ultimi ${giorni} giorni)`, svg: graficoPasti(giorni, dim),
+      legenda: [[sw("var(--brand)"), "ml di formula (rinforzi) dati nel giorno"], [sw(ARANCIO, "fascia"), `ml indicati dalla regola: ${r.pastiMin}–${r.pastiMax} biberon × ml per biberon`]],
+      spiega: `In orizzontale i giorni, con sotto il numero di pasti (poppate e biberon); in verticale i ml di latte di formula. Se la barra arriva dentro la fascia arancione, quel giorno Gioele ha preso la quantità indicata. Le poppate al seno non sono nelle barre (non si misurano in ml): le trovi nella tabella.`,
+      tabella: [["Giorno", "🤱 Poppate", "🍼 Biberon", "Indicati"], ...gg.map(g => [`${dataBreve(g.iso)}<br><span class="tiny">${etGiorno(g.iso)}</span>`, `${g.poppate}${g.minuti ? ` (${g.minuti}′)` : ""}`, `${g.rinforzi}${g.ml ? ` (${g.ml} ml)` : ""}`, g.obiettivo ? `${g.obiettivo * r.pastiMin}–${g.obiettivo * r.pastiMax} ml` : "–"])] };
+  }
+  if (id.startsWith("crescita:")) {
+    const k = id.split(":")[1], m = misureOrd().filter(x => x[k]);
+    return { titolo: `${IND[k].nome} sulle curve di crescita OMS`, svg: graficoCrescita(k, dim),
+      legenda: [[sw("var(--brand)", "linea"), "50° percentile (valore medio)"], [sw("var(--brand)", "tratto"), "3° e 97° percentile (limiti della norma)"], [sw(ARANCIO, "punto"), "Gioele: ogni punto è una misura"]],
+      spiega: `In orizzontale l'età in mesi, in verticale ${IND[k].nome.toLowerCase()} in ${IND[k].unita}. Le curve verdi sono quelle dell'OMS per i maschi (3°, 15°, 50°, 85° e 97° percentile). Il percentile dice quanti bambini su 100 della stessa età hanno un valore più basso: al 50° percentile Gioele è nella media. Conta che il punto segua più o meno la stessa curva nel tempo.`,
+      tabella: [["Data", "Età", IND[k].unita, "Percentile"], ...m.slice().reverse().map(x => { const g = giorniDiVita(x.data); return [dataBreve(x.data), etaAlGiorno(g), fmt(x[k], k === "peso" ? 3 : 1).replace(/0+$/, "").replace(/,$/, ""), percentile(k, g, x[k])?.testo || ""]; })] };
+  }
+  if (id === "febbre") {
+    const giorni = grande ? 14 : 7, da = Date.now() - giorni * 864e5;
+    const l = diarioOrd().filter(x => daOraLocale(x.quando) >= da);
+    return { titolo: `Temperatura (ultimi ${giorni} giorni)`, svg: graficoFebbre(giorni, dim),
+      legenda: [[sw(ARANCIO, "punto"), "temperatura misurata"], [sw("var(--bad)", "punto"), "38° o più: febbre"], [sw("var(--bad)", "tratto"), "soglia della febbre (38°)"], [sw("💊", "emoji"), "dose di farmaco"]],
+      spiega: `In orizzontale i giorni, in verticale la temperatura in gradi. Ogni punto è una misurazione; la linea rossa tratteggiata indica 38°. Nel neonato sotto i 3 mesi una temperatura di 38° o più va segnalata subito alla pediatra o alla guardia medica.`,
+      tabella: [["Quando", "Temp.", "Sintomi / note"], ...l.map(x => [quandoBreve(x.quando), x.temp ? `${fmt(x.temp, 1)}°` : "–", esc([(x.sintomi || []).join(", "), x.note].filter(Boolean).join(" · "))])] };
+  }
+  return null;
+}
+const legendaHtml = i => `<div class="tiny" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 6px">${i.legenda.map(([s, t]) => `<span>${s}${t}</span>`).join("")}</div>`;
+function cardGrafico(id) {
+  const i = infoGrafico(id); if (!i) return "";
+  return `<div class="card grafico" data-act="grafico-apri" data-g="${esc(id)}" style="padding:10px 10px 8px;cursor:pointer">
+    <div style="display:flex;gap:8px;align-items:baseline"><b style="flex:1">📊 ${esc(i.titolo)}</b><span class="tiny" style="color:var(--brand);white-space:nowrap">Ingrandisci ⤢</span></div>
+    ${legendaHtml(i)}${i.svg}
+    <div class="tipG small" style="min-height:1.4em;margin-top:4px;color:var(--ink-2)">👆 Tocca una barra o un punto per vedere il valore.</div></div>`;
+}
+function apriGrafico(id) {
+  const i = infoGrafico(id, true); if (!i) return;
+  const t = i.tabella;
+  apriSheet(i.titolo, `<div class="grafico">${legendaHtml(i)}${i.svg}
+    <div class="tipG small" style="min-height:1.4em;margin:4px 0 8px;color:var(--ink-2)">👆 Tocca una barra o un punto per vedere il valore.</div></div>
+    <div class="notice info small"><b>Cosa rappresenta</b><br>${i.spiega}</div>
+    ${t.length > 1 ? `<div style="overflow-x:auto;margin-top:10px"><table class="tab"><thead><tr>${t[0].map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${t.slice(1).map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="tiny" style="margin-top:8px">Nessun dato ancora.</div>`}`,
+    `<button class="btn" value="annulla" formnovalidate>Chiudi</button>`, null);
+}
+/* tocco su una barra o un punto: mostra il valore sotto il grafico (senza aprire la versione grande) */
+document.addEventListener("click", e => {
+  const el = e.target.closest && e.target.closest("[data-tip]"); if (!el) return;
+  const box = el.closest(".grafico")?.querySelector(".tipG"); if (!box) return;
+  e.stopPropagation(); e.preventDefault();
+  box.innerHTML = "📍 " + esc(el.getAttribute("data-tip"));
+  el.closest("svg").querySelectorAll("[data-tip]").forEach(x => x.setAttribute("fill", "transparent"));
+  el.setAttribute("fill", "rgba(232,89,12,.14)");
+}, true);
+
 function apriNotte() {
   if (soloLettura()) return toast("Sei in sola lettura");
   let el = document.getElementById("notte");
@@ -366,6 +430,7 @@ function cardsAltroExtra() {
 async function azioneExtra(act, b, e) {
   switch (act) {
     case "notte-apri": apriNotte(); return true;
+    case "grafico-apri": apriGrafico(b.dataset.g); return true;
     case "tema": ls.set("tema", b.dataset.tema); applicaTema(); render(); toast(TEMI[b.dataset.tema]); return true;
     case "notte-chiudi": chiudiNotte(); return true;
     case "notte-poppata": avviaPoppata(b.dataset.seno); disegnaNotte(); return true;
