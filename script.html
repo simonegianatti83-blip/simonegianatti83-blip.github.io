@@ -911,8 +911,8 @@ function pad_(n) { return (n &lt; 10 ? '0' : '') + n; }
 
 // ------------------------------------------------- avviso personale: il tuo nome compare in un documento
 
-/** Nomi da cercare nei documenti (senza accenti, minuscolo): sia "Nome Cognome" sia "Cognome Nome". */
-const NOME_PERSONALE = ['simone gianatti', 'gianatti simone'];
+/** Nomi da cercare nei documenti (senza accenti, minuscolo): "Nome Cognome", "Cognome Nome" e "Cognome S" (anche "Gianatti S."). */
+const NOME_PERSONALE = ['simone gianatti', 'gianatti simone', 'gianatti s'];
 
 function normalizza_(t) {
   return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
