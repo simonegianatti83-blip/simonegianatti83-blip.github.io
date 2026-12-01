@@ -134,7 +134,7 @@ const CONFIG = {
 };
 // ==========================================================
 
-const VERSIONE_SCRIPT = 15;
+const VERSIONE_SCRIPT = 16;
 
 // Token del bot Telegram (vedi istruzioni in alto). Dopo "attivaAvvisi" resta salvato.
 const VIGILANZE_URL = '';     // indirizzo /exec della web app "Vigilanze TD" (vedi DdsTurnoD.gs)
@@ -959,11 +959,29 @@ function avvisaNomePersonale_(documenti) {
   }
   pr.setProperty('nome_fatti', JSON.stringify(fatti.slice(-400)));
   if (!nuovi.length) return;
+  const m = messaggioNome_(nuovi);
+  inviaAvviso_(m.titolo, m.testo);
+  console.log('Avviso personale inviato: ' + nuovi.map(x =&gt; (x.d.tipo + ' ' + x.d.numero)).join(', '));
+}
+
+/** Testo dell'avviso personale (stesso formato per l'avviso vero e per la prova). */
+function messaggioNome_(nuovi, prova) {
   const sigle = { ODG: 'ODG', DDS: 'DDS', COMUNICAZIONE: 'Comunicazione' };
   const righe = nuovi.map(x =&gt; '• ' + (sigle[x.d.tipo] || 'Documento') + (x.d.numero != null ? ' ' + x.d.numero : '') +
     ' – ' + String(x.d.titolo || x.d.file || '').slice(0, 110) + '\n   “' + x.e[0].slice(0, 190) + '”');
-  inviaAvviso_('👤 Il tuo nome compare in ' + (nuovi.length === 1 ? 'un documento nuovo' : nuovi.length + ' documenti nuovi'), righe.join('\n'));
-  console.log('Avviso personale inviato: ' + nuovi.map(x =&gt; (x.d.tipo + ' ' + x.d.numero)).join(', '));
+  return { titolo: (prova ? 'PROVA · ' : '') + '👤 Il tuo nome compare in ' + (nuovi.length === 1 ? 'un documento nuovo' : nuovi.length + ' documenti nuovi'),
+           testo: righe.join('\n') + (prova ? '\n\n(Questo è un messaggio di prova con un documento già in archivio: gli avvisi veri arrivano solo per i documenti nuovi.)' : '') };
+}
+
+/** Prova: ti manda SUBITO su Telegram un avviso di esempio, con l'ultimo documento in archivio che contiene il tuo nome. */
+function provaAvvisoNome() {
+  const db = leggiDb_(cartellaPrincipale_());
+  const d = db.documenti.filter(x =&gt; trovaNome_(x).length)
+    .sort((a, b) =&gt; (b.data || '').localeCompare(a.data || '') || (b.numero || 0) - (a.numero || 0))[0];
+  if (!d) throw new Error('Nessun documento in archivio contiene il tuo nome');
+  const m = messaggioNome_([{ d, e: trovaNome_(d) }], true);
+  inviaAvviso_(m.titolo, m.testo);
+  console.log('Avviso di prova inviato su Telegram (' + d.tipo + ' ' + d.numero + ').');
 }
 
 /** Prova: cerca il tuo nome nei documenti già in archivio e te lo scrive nel registro (non manda nulla). */
