@@ -148,7 +148,7 @@ function vPasti() {
       <div class="slot"><span>Oggi</span><b>🤱 ${oggi.poppate} poppate${oggi.minuti ? ` (${oggi.minuti} min)` : ""} · 🍼 ${oggi.rinforzi} biberon${oggi.ml ? ` (${oggi.ml} ml)` : ""}</b></div>
       ${ultimo ? `<div class="slot"><span>Ultimo pasto</span><b>${traQuanto(da)} fa (${ultimo.quando.slice(11)})</b></div>` : ""}
       ${ultimo ? `<div style="margin-top:8px">${rigaProssimoPasto(true)}</div>` : ""}
-      <div class="btns"><button type="button" class="btn pri" data-act="nuovo-pasto">🍼 Segna un pasto</button>${ultimo ? `<button type="button" class="btn" data-act="ripeti-pasto">🔁 Ripeti l'ultimo</button>` : ""}<button type="button" class="btn sm" data-act="pasti-regola">⚙️ Regola</button><button type="button" class="btn sm" data-act="resoconto-pasti">📄 PDF per l'ostetrica</button><button type="button" class="btn sm" data-act="notte-apri">🌙 Notte</button></div>
+      <div class="btns"><button type="button" class="btn pri" data-act="nuovo-pasto">🍼 Segna un pasto</button><button type="button" class="btn" data-act="blocco-apri">📋 Più voci insieme</button>${ultimo ? `<button type="button" class="btn" data-act="ripeti-pasto">🔁 Ripeti l'ultimo</button>` : ""}<button type="button" class="btn sm" data-act="pasti-regola">⚙️ Regola</button><button type="button" class="btn sm" data-act="resoconto-pasti">📄 PDF per l'ostetrica</button><button type="button" class="btn sm" data-act="notte-apri">🌙 Notte</button></div>
     </div>
     ${boxCronometro()}
     ${boxPannolini()}
@@ -332,7 +332,7 @@ function boxPannolini() {
   const ultimaPipi = pannoliniOrd().find(x => x.pipi), ultimaCacca = pannoliniOrd().find(x => x.cacca);
   const allarme = pannoliniOrd().find(x => COLORI_ALLARME.includes(x.colore) && Date.now() - daOraLocale(x.quando) < 3 * 864e5);
   return `<div class="card"><b>🧷 Pannolini</b>
-      <div class="btns"><button type="button" class="btn pri" data-act="pannolino-rapido" data-tipo="pipi">💧 Pipì</button><button type="button" class="btn pri" data-act="pannolino-rapido" data-tipo="cacca">💩 Cacca</button><button type="button" class="btn" data-act="pannolino-rapido" data-tipo="entrambi">💧💩 Entrambe</button><button type="button" class="btn sm" data-act="nuovo-pannolino">✏️ Con dettagli</button></div>
+      <div class="btns"><button type="button" class="btn pri" data-act="pannolino-rapido" data-tipo="pipi">💧 Pipì</button><button type="button" class="btn pri" data-act="pannolino-rapido" data-tipo="cacca">💩 Cacca</button><button type="button" class="btn" data-act="pannolino-rapido" data-tipo="entrambi">💧💩 Entrambe</button><button type="button" class="btn sm" data-act="nuovo-pannolino">✏️ Con dettagli</button><button type="button" class="btn sm" data-act="blocco-apri">📋 Più voci insieme</button></div>
       <div class="slot"><span>Oggi</span><b>💧 ${oggi.pipi} · 💩 ${oggi.cacca}</b></div>
       <div class="slot"><span>Ultime 24 ore</span><b>💧 ${pipi24} ${att && pipi24 < att && tracciatoDa24h() ?`<span class="chip bad">nessuna pipì da 24 ore</span>` : pipi24 ? `<span class="chip ok">ok</span>` : ""} · 💩 ${cacca24} ${chipCacca()}</b></div>
       ${ultimaPipi || ultimaCacca ? `<div class="slot"><span>Ultima</span><b>${ultimaPipi ? `💧 ${traQuanto(Date.now() - daOraLocale(ultimaPipi.quando))} fa` : ""}${ultimaPipi && ultimaCacca ? " · " : ""}${ultimaCacca ? `💩 ${traQuanto(Date.now() - daOraLocale(ultimaCacca.quando))} fa` : ""}</b></div>` : ""}
