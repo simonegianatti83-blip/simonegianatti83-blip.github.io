@@ -30,7 +30,7 @@ const PROVE = {
   "backup": ["1) backup dopo il collegamento: [ 'gioele-backup-", "seconda sincronizzazione (nessun nuovo backup): 1", "token scaduto, stato: serve-accesso"],
   "allegati-rete": ["vecchio file convertito: FOTO-DI-PROVA", "1) rete caduta, stato: ok | avviso: 1 file non ancora caricati", "foto su Drive: false", "2) dopo il nuovo tentativo, stato: ok | foto su Drive: true", "contenuto su Drive: FOTO-DI-PROVA", "accesso ancora valido: true"],
   "sync-tre-persone": ['Silvia vede: {"misure":1', '"sola":true', "scritture della nonna: nessuna", "Simone vede la febbre di Silvia: 1"],
-  "calendario-import": ["2a sinc. (niente doppioni): 2 visite", "titolo evento U1: Visita oculistica Gioele", "annullata"],
+  "calendario-import": ["2a sinc. (niente doppioni): 2 visite", "titolo evento U1: Visita oculistica Gioele", "annullata", "López: pediatra | medico: Dr.ssa Lopez Rios Norma Beatriz", "senza accesso, consultorio importato? false", "dopo il primo tocco: accesso true | consultorio: ", "riga in Visite: true"],
   "calendario-pasti": ["1) pasto segnato:", "2) dopo la correzione: [ 'E", "10:30-10:55", "visite importate per errore dal calendario: 0"],
   "calendario-vitd": ["✅ Vitamina D a Gioele – assunta", "modifiche in più alla sinc. successiva: 0", "visite importate per errore: 0"],
   "tema-pasti": ["Sondrio 28 nov alba/tramonto: 7:38 16:39", "a mezzogiorno tema: light", "alle 21 tema: dark", "scelto sempre chiaro alle 21: light chiaro", "scelto sempre scuro: dark", "come il telefono: undefined", "notte chiusa alle 21: dark", "formula: true | seno: true", "numeri leggibili in scuro: true", "intervallo pasti: 240", "vecchio 3h30 salvato → ora: 240"],

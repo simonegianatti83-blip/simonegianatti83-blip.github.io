@@ -65,6 +65,20 @@ async function mock(ctx, email) {
   Object.assign(cal.events['U1'], { status: 'cancelled', updated: new Date(Date.now() + 9000).toISOString() });
   await p1.evaluate(() => sincronizza(false)); await p1.waitForTimeout(2000);
   console.log('dopo cancellazione:', (await vis()).filter(x => x.includes('oculistica')));
+  // titolo con l'accento (come scritto dall'iPhone): è la pediatra
+  const d18 = new Date(Date.now() + 16 * 864e5);
+  cal.events['U4'] = { summary: 'Visita: Dott.ssa Norma Beatriz López Rios', start: { dateTime: ds(d18) + 'T10:40:00+01:00' }, end: { dateTime: ds(d18) + 'T11:40:00+01:00' }, updated: new Date().toISOString(), status: 'confirmed' };
+  await p1.evaluate(() => sincronizza(false)); await p1.waitForTimeout(2000);
+  console.log('López:', (await vis()).filter(x => x.includes('López')).map(x => x.split('|')[0]).join(','), '| medico:', await p1.evaluate(() => visiteAttive().find(v => /López/.test(v.motivo))?.medico));
+  // accesso scaduto: una visita scritta nel calendario entra al primo tocco nell'app
+  await p1.evaluate(() => { G.token = null; G.exp = 0; ls.del('tok'); SY.stato = 'serve-accesso'; render(); });
+  const d7 = new Date(Date.now() + 5 * 864e5);
+  cal.events['U5'] = { summary: 'Visita  Consultorio', start: { dateTime: ds(d7) + 'T14:45:00+01:00' }, end: { dateTime: ds(d7) + 'T15:45:00+01:00' }, updated: new Date().toISOString(), status: 'confirmed' };
+  await p1.evaluate(() => sincronizza(false)); await p1.waitForTimeout(800);
+  console.log('senza accesso, consultorio importato?', (await vis()).some(x => x.startsWith('consultorio')));
+  await p1.click('[data-tab=visite]'); await p1.waitForTimeout(2500);
+  console.log('dopo il primo tocco: accesso', await p1.evaluate(() => tokenValido()), '| consultorio:', (await vis()).filter(x => x.startsWith('consultorio')).map(x => x.split('|').slice(1, 3).join(' ')).join(','));
+  console.log('riga in Visite:', (await p1.textContent('#vista')).includes('entrano qui da sole'));
   console.log('Silvia vede:', 'silvia');
   console.log('errori:', errs, log.filter(l => l.includes('unmocked')));
   await b.close();
