@@ -283,6 +283,101 @@ document.addEventListener("click", e => {
   el.setAttribute("fill", "rgba(232,89,12,.14)");
 }, true);
 
+/* =====================================================================
+   PIÙ VOCI INSIEME: pasti e pannolini in un blocco solo
+   (es. la notte scritta su un foglio, o una giornata da recuperare)
+   ===================================================================== */
+let nRigaBlocco = 0;
+const OPZ_COLORE = (sel = "") => Object.entries(COLORI_CACCA).map(([k, t]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${k ? t : "colore…"}</option>`).join("");
+function rigaBlocco(tipo, v = {}) {
+  const n = ++nRigaBlocco, ora = v.ora || "";
+  const testa = (titolo) => `<div style="display:flex;gap:8px;align-items:center"><b style="min-width:92px">${titolo}</b>
+      <input type="time" name="b${n}_ora" value="${esc(ora)}" aria-label="Ora" style="flex:1;max-width:130px">
+      <span style="flex:1"></span><button type="button" class="btn sm" data-act="blocco-togli" aria-label="Togli questa riga" style="padding:5px 10px">✕</button></div>`;
+  const num = (nome, ph, val, et) => `<label class="f" style="margin:0;flex:1;min-width:70px;font-size:12px">${et}<input type="number" inputmode="numeric" min="0" name="b${n}_${nome}" value="${val ?? ""}" placeholder="${ph}" style="text-align:center"></label>`;
+  if (tipo === "pasto") return `<div class="card rigaBlocco" data-tipo="pasto" data-n="${n}" style="padding:8px 10px;margin:8px 0">${testa("🍼 Pasto")}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:flex-end">
+        ${num("sx", "–", v.sx, "🤱 Sinistro min")}${num("dx", "–", v.dx, "🤱 Destro min")}${num("ml", "–", v.ml, "🍼 Biberon ml")}
+        <label class="f" style="margin:0;flex:1;min-width:96px;font-size:12px">Latte<select name="b${n}_latte"><option value="artificiale" ${v.latte !== "materno" ? "selected" : ""}>formula</option><option value="materno" ${v.latte === "materno" ? "selected" : ""}>materno tirato</option></select></label>
+      </div></div>`;
+  return `<div class="card rigaBlocco" data-tipo="pann" data-n="${n}" style="padding:8px 10px;margin:8px 0">${testa("🧷 Pannolino")}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+        <label class="btn sm" style="flex:1"><input type="checkbox" name="b${n}_pipi" ${v.pipi !== false ? "checked" : ""}> 💧 Pipì</label>
+        <label class="btn sm" style="flex:1"><input type="checkbox" name="b${n}_cacca" ${v.cacca ? "checked" : ""}> 💩 Cacca</label>
+        <select name="b${n}_colore" style="flex:2;min-width:120px" aria-label="Colore della cacca">${OPZ_COLORE(v.colore || "")}</select>
+      </div></div>`;
+}
+function leggiRigheBlocco() {
+  const f = $("#sheetForm"), val = (n, k) => f.elements[`b${n}_${k}`];
+  return [...document.querySelectorAll("#righeBlocco .rigaBlocco")].map((el, i) => {
+    const n = el.dataset.n, tipo = el.dataset.tipo, ora = val(n, "ora").value;
+    return tipo === "pasto"
+      ? { i: i + 1, n, tipo, ora, sx: Math.round(num(val(n, "sx").value) || 0), dx: Math.round(num(val(n, "dx").value) || 0), ml: Math.round(num(val(n, "ml").value) || 0), latte: val(n, "latte").value }
+      : { i: i + 1, n, tipo, ora, pipi: val(n, "pipi").checked, cacca: val(n, "cacca").checked, colore: val(n, "colore").value };
+  });
+}
+function aggiornaBlocco() {
+  const r = leggiRigheBlocco(), np = r.filter(x => x.tipo === "pasto").length, nn = r.length - np;
+  const box = document.getElementById("riepBlocco");
+  if (box) box.innerHTML = r.length ? `Da salvare: <b>${np} ${np === 1 ? "pasto" : "pasti"}</b> e <b>${nn} ${nn === 1 ? "pannolino" : "pannolini"}</b>.` : "Aggiungi le righe con i tasti qui sotto.";
+  document.querySelectorAll("#righeBlocco .rigaBlocco").forEach(el => { const c = el.querySelector(`[name=b${el.dataset.n}_colore]`), k = el.querySelector(`[name=b${el.dataset.n}_cacca]`); if (c && k) c.classList.toggle("hidden", !k.checked); });
+  try { ls.set("bozzaBlocco", { data: $("#sheetForm").elements.bloccoData.value, righe: r }); } catch {}
+}
+function aggiungiRigaBlocco(tipo) {
+  const r = leggiRigheBlocco(), ultima = r[r.length - 1];
+  const hh = new Date(), ora = ultima?.ora || `${String(hh.getHours()).padStart(2, "0")}:${String(hh.getMinutes()).padStart(2, "0")}`;
+  const ultimoPasto = [...r].reverse().find(x => x.tipo === "pasto");
+  const v = tipo === "pasto" ? { ora, latte: ultimoPasto?.latte } : { ora };
+  $("#righeBlocco").insertAdjacentHTML("beforeend", rigaBlocco(tipo, v));
+  const nuova = $("#righeBlocco").lastElementChild; nuova.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  aggiornaBlocco();
+}
+function formBlocco() {
+  nRigaBlocco = 0;
+  const bozza = ls.get("bozzaBlocco", null), righe = bozza?.righe?.length ? bozza.righe : null;
+  apriSheet("Più voci insieme", `
+    <p class="small muted" style="margin-top:4px">Scrivi qui tutti i pasti e i pannolini (per esempio quelli della notte) e salvali in una volta. Ogni riga ha la sua ora.${righe ? " <b>Ho ripreso le righe non salvate dell'ultima volta.</b>" : ""}</p>
+    <div class="grid2"><label class="f">Giorno<input type="date" name="bloccoData" value="${esc(bozza?.data || oggiISO())}"></label>
+    <label class="f">Chi<input type="text" name="bloccoChi" value="${esc(mioNome())}"></label></div>
+    <div id="righeBlocco">${righe ? righe.map(x => rigaBlocco(x.tipo, x)).join("") : rigaBlocco("pasto", { ora: "" })}</div>
+    <div class="btns"><button type="button" class="btn" data-act="blocco-pasto">＋ 🍼 Pasto</button><button type="button" class="btn" data-act="blocco-pann">＋ 🧷 Pannolino</button>${righe ? `<button type="button" class="btn sm bad" data-act="blocco-svuota">Svuota</button>` : ""}</div>
+    <div id="riepBlocco" class="small" style="margin-top:8px"></div>
+    <div class="tiny" style="margin-top:6px">Pasto: minuti al seno (sinistro e/o destro) e/o ml di biberon. Se un orario passa la mezzanotte, cambia il giorno e salva le righe in due volte.</div>`,
+  `<button class="btn" value="annulla" formnovalidate>Chiudi</button><button class="btn pri" value="ok">Salva tutto</button>`,
+  async () => {
+    const f = $("#sheetForm"), data = f.elements.bloccoData.value || oggiISO(), chi = f.elements.bloccoChi.value.trim();
+    const r = leggiRigheBlocco();
+    if (!r.length) throw new Error("Aggiungi almeno una riga");
+    for (const x of r) {
+      if (!x.ora) throw errore(`Riga ${x.i}: inserisci l'ora`, `b${x.n}_ora`);
+      if (x.tipo === "pasto" && !x.sx && !x.dx && !x.ml) throw errore(`Riga ${x.i}: inserisci i minuti al seno o i ml del biberon`, `b${x.n}_sx`);
+      if (x.tipo === "pann" && !x.pipi && !x.cacca) throw errore(`Riga ${x.i}: spunta pipì, cacca o entrambe`, `b${x.n}_pipi`);
+    }
+    let pasti = 0, pann = 0, saltati = 0;
+    for (const x of r) {
+      const quando = `${data}T${x.ora}`;
+      if (x.tipo === "pasto") {
+        if (attivi("pasti").some(p => p.quando === quando)) { saltati++; continue; }
+        const minuti = x.sx + x.dx || null, seno = x.sx && x.dx ? "entrambi" : x.sx ? "sx" : x.dx ? "dx" : "";
+        salvaVoce("pasti", null, { quando, fine: minuti ? piuMinuti(quando, minuti) : "", seno, minuti, minSx: x.sx || null, minDx: x.dx || null, primo: "", cambio: "",
+          finito: seno === "entrambi" ? "" : seno, ml: x.ml || null, latte: x.ml ? x.latte : "", chi, note: "", updatedAt: Date.now() });
+        if (x.ml) ls.set("ultimoLatte", x.latte);
+        pasti++;
+      } else {
+        if (attivi("pannolini").some(p => p.quando === quando && !!p.pipi === x.pipi && !!p.cacca === x.cacca)) { saltati++; continue; }
+        salvaVoce("pannolini", null, { quando, pipi: x.pipi, cacca: x.cacca, colore: x.cacca ? x.colore : "", consistenza: "", chi, note: "", updatedAt: Date.now() });
+        pann++;
+      }
+    }
+    ls.del("bozzaBlocco");
+    await salva();
+    toast(`✅ Salvati ${pasti} ${pasti === 1 ? "pasto" : "pasti"} e ${pann} ${pann === 1 ? "pannolino" : "pannolini"}${saltati ? ` · ${saltati} già presenti, non ripetuti` : ""}`, 5000);
+  });
+  const f = $("#sheetForm");
+  f.addEventListener("input", aggiornaBlocco); f.addEventListener("change", aggiornaBlocco);
+  aggiornaBlocco();
+}
+
 function apriNotte() {
   if (soloLettura()) return toast("Sei in sola lettura");
   let el = document.getElementById("notte");
@@ -435,6 +530,11 @@ async function azioneExtra(act, b, e) {
     case "notte-apri": apriNotte(); return true;
     case "grafico-apri": apriGrafico(b.dataset.g); return true;
     case "resoconto-pasti": formResocontoPasti(); return true;
+    case "blocco-apri": formBlocco(); return true;
+    case "blocco-pasto": aggiungiRigaBlocco("pasto"); return true;
+    case "blocco-pann": aggiungiRigaBlocco("pann"); return true;
+    case "blocco-togli": b.closest(".rigaBlocco")?.remove(); aggiornaBlocco(); return true;
+    case "blocco-svuota": ls.del("bozzaBlocco"); formBlocco(); return true;
     case "tema": ls.set("tema", b.dataset.tema); applicaTema(); render(); toast(TEMI[b.dataset.tema]); return true;
     case "notte-chiudi": chiudiNotte(); return true;
     case "notte-poppata": avviaPoppata(b.dataset.seno); disegnaNotte(); return true;
