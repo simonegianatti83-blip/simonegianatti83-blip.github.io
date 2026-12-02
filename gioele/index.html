@@ -631,12 +631,16 @@ async function importaDalCalendarioGioele(cal) {
   if (S.profilo.nascita && parseISO(S.profilo.nascita) < da) da.setTime(parseISO(S.profilo.nascita).getTime());
   const a = new Date(); a.setFullYear(a.getFullYear() + 2);
   let eventi = [], token = "";
-  for (let i = 0; i < 6; i++) {
-    const j = await gapi(`${CAL}/calendars/${cal}/events?${qs({ timeMin: da.toISOString(), timeMax: a.toISOString(), showDeleted: true, singleEvents: false, maxResults: 250, ...(token ? { pageToken: token } : {}) })}`);
+  for (let i = 0; i < 10; i++) {
+    const j = await gapi(`${CAL}/calendars/${cal}/events?${qs({ timeMin: da.toISOString(), timeMax: a.toISOString(), showDeleted: true, singleEvents: false, maxResults: 2500, ...(token ? { pageToken: token } : {}) })}`);
     eventi.push(...(j.items || [])); token = j.nextPageToken; if (!token) break;
   }
-  let nuove = 0, cambiate = 0;
+  let nuove = 0, cambiate = 0, vociNuove = 0, vociCambiate = 0;
+  const perVoce = typeof mappaVociCalendario === "function" ? mappaVociCalendario() : new Map();
   for (const e of eventi) {
+    /* pasti, pannolini, farmaci, febbre, sonno, misure già collegati a un evento */
+    const vc = perVoce.get(e.id);
+    if (vc) { if (aggiornaVoceDaEvento(e, vc)) vociCambiate++; continue; }
     const v = perVisita.get(e.id);
     if (v) {   // evento collegato a una visita già nell'app
       if (e.status === "cancelled") {
@@ -655,6 +659,9 @@ async function importaDalCalendarioGioele(cal) {
       continue;
     }
     if (e.status === "cancelled" || noti.has(e.id) || e.recurrence || e.recurringEventId || e.extendedProperties?.private?.gioele) continue;
+    /* evento scritto a mano che parla di pasti, pannolini, farmaci, febbre, sonno o peso */
+    const voci = typeof vociDaEvento === "function" ? vociDaEvento(e) : [];
+    if (voci.length) { vociNuove += creaVociDaEvento(e, voci); continue; }
     const d = datiDaEvento(e); if (!d) continue;
     const testo = `${e.summary || ""} ${e.description || ""}`, tipo = tipoDaTesto(testo);
     const nv = { id: uid(), tipo, ...d, stato: d.data < oggiISO() ? "fatta" : "programmata",
@@ -665,7 +672,8 @@ async function importaDalCalendarioGioele(cal) {
     /* evento di un giorno intero: senza ora l'app non lo modifica e non lo cancella */
     S.visite.push(nv); nuove++;
   }
-  if (nuove || cambiate) SY.daCalendario = [nuove && `${nuove} ${nuove === 1 ? "visita aggiunta" : "visite aggiunte"} dal calendario`, cambiate && `${cambiate} ${cambiate === 1 ? "visita aggiornata" : "visite aggiornate"} dal calendario`].filter(Boolean).join(", ");
+  if (nuove || cambiate || vociNuove || vociCambiate) SY.daCalendario = [nuove && `${nuove} ${nuove === 1 ? "visita aggiunta" : "visite aggiunte"}`, cambiate && `${cambiate} ${cambiate === 1 ? "visita aggiornata" : "visite aggiornate"}`,
+    vociNuove && `${vociNuove} ${vociNuove === 1 ? "voce aggiunta" : "voci aggiunte"} (pasti, pannolini…)`, vociCambiate && `${vociCambiate} ${vociCambiate === 1 ? "voce aggiornata" : "voci aggiornate"}`].filter(Boolean).join(", ") + " dal calendario";
 }
 async function allineaCalendario() {
   if (!S.config.calendarId) return;
@@ -692,6 +700,7 @@ async function allineaCalendario() {
   }
   await allineaPromemoria(cal);
   await allineaPastiCalendario(cal);
+  try { await allineaVociCalendario(cal); } catch (e) { if (e.message === "serve-accesso") throw e; console.warn("voci nel calendario", e); }
   try { await allineaVitaminaD(cal); } catch (e) { if (e.message === "serve-accesso") throw e; console.warn("vitamina D", e); }
   await allineaProssimoPasto(cal);
   /* scadenze dei documenti personali: evento di un giorno con promemoria 4 settimane e 1 settimana prima */
@@ -1177,7 +1186,7 @@ function vImpostazioni() {
     ${cid ? `<div class="btns"><button type="button" class="btn sm bad" data-act="scollega">Scollega Google da questo telefono</button></div>` : ""}
   </div>
   </div></div>
-  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v37</div>`;
+  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v38</div>`;
 }
 function istruzioniGoogle() {
   return `<ol class="steps small">

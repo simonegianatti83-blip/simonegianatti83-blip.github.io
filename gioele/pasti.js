@@ -242,7 +242,7 @@ function formRegolaPasti() {
     <div class="grid2"><label class="f">Ogni (ore:minuti)<input type="time" name="intervallo" value="${pad(Math.floor(r.intervalloMin / 60))}:${pad(r.intervalloMin % 60)}"></label>
     <label class="f">Contando dal<select name="intervalloDa"><option value="inizio" ${r.intervalloDa !== "fine" ? "selected" : ""}>inizio dell'ultimo pasto</option><option value="fine" ${r.intervalloDa === "fine" ? "selected" : ""}>fine dell'ultimo pasto</option></select></label></div>
     <label class="check"><input type="checkbox" name="avvisoPasto" ${r.avvisoPasto !== false ? "checked" : ""}> Avviso nel calendario Google “${NOME_CALENDARIO}” all'ora del prossimo pasto</label>
-    <label class="check"><input type="checkbox" name="pastiCalendario" ${r.pastiCalendario !== false ? "checked" : ""}> Registra ogni pasto nel calendario (cronologia dell'allattamento; se correggi un pasto, l'evento si aggiorna)</label>`,
+    <label class="check"><input type="checkbox" name="pastiCalendario" ${r.pastiCalendario !== false ? "checked" : ""}> Registra nel calendario pasti, pannolini, farmaci, febbre, sonno e misure (cronologia senza notifiche: se correggi una voce nell'app l'evento si aggiorna; se sposti o cancelli l'evento nel calendario, cambia anche nell'app)</label>`,
   `<button class="btn" value="annulla" formnovalidate>Annulla</button><button class="btn pri" value="ok">Salva</button>`,
   async () => {
     const f = $("#sheetForm"), v = n => num(f.elements[n].value);
@@ -404,7 +404,7 @@ async function allineaPastiCalendario(cal) {
       catch (e) { if (!/not found|404|410/i.test(e.message)) throw e; }
     }
     if (!r) r = await gapi(`${CAL}/calendars/${cal}/events`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ev) });
-    p.calEventId = r.id; p.calSig = sig; p.updatedAt = Date.now();
+    p.calEventId = r.id; p.calSig = sig; p.calUpdated = r.updated || ""; p.updatedAt = Date.now();
   }
 }
 async function allineaProssimoPasto(cal) {

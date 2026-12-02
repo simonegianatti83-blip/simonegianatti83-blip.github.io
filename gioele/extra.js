@@ -378,6 +378,144 @@ function formBlocco() {
   aggiornaBlocco();
 }
 
+/* =====================================================================
+   CALENDARIO ⇄ APP per pasti, pannolini, farmaci, febbre, sonno e misure
+   - ogni voce dell'app diventa un evento (senza notifiche) nel calendario Gioele;
+   - se l'evento viene spostato o cancellato nel calendario, cambia anche nell'app;
+   - un evento scritto a mano (es. "Pipì", "Biberon 60 ml", "Seno sx 10 dx 12",
+     "Vitamina D", "Febbre 38,2", "Peso 3,6 kg", "Dorme") diventa la voce giusta.
+   ===================================================================== */
+const VOCI_CAL = ["pannolini", "dosi", "diario", "sonno", "misure"];
+const campoTempo = col => col === "sonno" ? "inizio" : col === "misure" ? "data" : "quando";
+const DESCR_VOCE = "Dall'app Gioele: se sposti o cancelli questo evento, cambia anche nell'app.";
+const giornoDopo = d => { const x = parseISO(d); x.setDate(x.getDate() + 1); return oggiISO(x); };
+const kgTesto = v => fmt(v, 3).replace(/0+$/, "").replace(/,$/, "") + " kg";
+function eventoVoce(col, x) {
+  const ev = (summary, ini, fine, colorId) => ({
+    summary, description: [x.chi && `Segnato da ${x.chi}`, x.note, DESCR_VOCE].filter(Boolean).join("\n"),
+    start: ini.length === 10 ? { date: ini } : { dateTime: ini + ":00", timeZone: "Europe/Rome" },
+    end: fine.length === 10 ? { date: fine } : { dateTime: fine + ":00", timeZone: "Europe/Rome" },
+    transparency: "transparent", colorId, reminders: { useDefault: false, overrides: [] },
+    extendedProperties: { private: { gioele: "voce", col, voceId: x.id } }
+  });
+  if (col === "pannolini") return ev(`${x.cacca ? "💩" : "💧"} Gioele – ${[x.pipi && "pipì", x.cacca && "cacca" + (x.colore ? " " + COLORI_CACCA[x.colore].split(" (")[0].toLowerCase() : "")].filter(Boolean).join(" e ")}`, x.quando, piuMinuti(x.quando, 5), "5");
+  if (col === "dosi") return /vitamina\s*d/i.test(x.farmaco || "") ? null : ev(`💊 Gioele – ${x.farmaco || "farmaco"}${x.dose ? " " + x.dose : ""}`, x.quando, piuMinuti(x.quando, 5), "3");
+  if (col === "diario") return ev(`🌡️ Gioele – ${[x.temp && fmt(x.temp, 1) + "°", (x.sintomi || []).join(", "), !x.temp && !(x.sintomi || []).length && x.note].filter(Boolean).join(" · ") || "annotazione"}`, x.quando, piuMinuti(x.quando, 5), "11");
+  if (col === "sonno") return x.fine && x.fine > x.inizio ? ev(`😴 Gioele – dorme ${hhmmDurata(durataMin(x))}`, x.inizio, x.fine, "9") : null;
+  if (col === "misure") { const t = [x.peso && "peso " + kgTesto(x.peso), x.lunghezza && fmt(x.lunghezza, 1) + " cm", x.testa && "testa " + fmt(x.testa, 1) + " cm"].filter(Boolean).join(" · "); return t && x.data ? ev(`📏 Gioele – ${t}`, x.data, giornoDopo(x.data), "2") : null; }
+  return null;
+}
+async function allineaVociCalendario(cal) {
+  const attivo = regolaPasti().pastiCalendario !== false;
+  const limite = oraLocale(new Date(Date.now() - 60 * 864e5));   // si registrano le voci degli ultimi 60 giorni
+  for (const col of VOCI_CAL) for (const x of S[col] || []) {
+    const t = x[campoTempo(col)] || "";
+    const ev = !x.deleted && attivo && t >= limite.slice(0, t.length) ? eventoVoce(col, x) : null;
+    if (!ev) {
+      const vitD = col === "dosi" && /vitamina\s*d/i.test(x.farmaco || "");
+      if (x.calEventId && (x.deleted || !attivo) && !vitD) {
+        try { await gapi(`${CAL}/calendars/${cal}/events/${x.calEventId}`, { method: "DELETE" }); } catch (e) { if (!/not found|deleted|410|404/i.test(e.message)) throw e; }
+        x.calEventId = ""; x.calSig = ""; x.updatedAt = Date.now();
+      }
+      continue;
+    }
+    const sig = JSON.stringify(ev);
+    if (x.calEventId && x.calSig === sig) continue;
+    let r;
+    if (!x.calEventId) {   // l'altro telefono potrebbe averlo già creato
+      const j = await gapi(`${CAL}/calendars/${cal}/events?${qs({ privateExtendedProperty: "voceId=" + x.id, maxResults: 5 })}`);
+      const gia = (j.items || []).filter(e => e.status !== "cancelled");
+      if (gia.length) { x.calEventId = gia[0].id; for (const e of gia.slice(1)) { try { await gapi(`${CAL}/calendars/${cal}/events/${e.id}`, { method: "DELETE" }); } catch {} } }
+    }
+    if (x.calEventId) {
+      try { r = await gapi(`${CAL}/calendars/${cal}/events/${x.calEventId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ev) }); }
+      catch (e) { if (!/not found|404|410/i.test(e.message)) throw e; }
+    }
+    if (!r) r = await gapi(`${CAL}/calendars/${cal}/events`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ev) });
+    x.calEventId = r.id; x.calSig = sig; x.calUpdated = r.updated || ""; x.updatedAt = Date.now();
+  }
+}
+/* eventi collegati a una voce dell'app (pasti compresi): id evento → voce */
+function mappaVociCalendario() {
+  const m = new Map();
+  for (const col of ["pasti", ...VOCI_CAL]) for (const x of S[col] || []) if (x.calEventId) m.set(x.calEventId, { col, x });
+  return m;
+}
+const tempoDaEvento = (e, col) => col === "misure" ? (e.start?.date || (e.start?.dateTime ? oggiISO(new Date(e.start.dateTime)) : null)) : (e.start?.dateTime ? oraLocale(new Date(e.start.dateTime)) : null);
+/* evento collegato: spostato o cancellato nel calendario → si aggiorna la voce. Restituisce true se cambiata. */
+function aggiornaVoceDaEvento(e, { col, x }) {
+  if (x.deleted) return false;
+  if (e.status === "cancelled") { Object.assign(x, { deleted: true, calEventId: "", calSig: "", updatedAt: Date.now() }); return true; }
+  if (!x.calUpdated) { x.calUpdated = e.updated || ""; return false; }   // prima volta: si prende nota e basta
+  if (!e.updated || e.updated <= x.calUpdated) return false;
+  const t = tempoDaEvento(e, col), k = campoTempo(col);
+  let cambiata = false;
+  if (t && t !== x[k]) {
+    if (col === "pasti") { const dur = x.fine ? Math.round((daOraLocale(x.fine) - daOraLocale(x.quando)) / 60000) : null; x.quando = t; if (dur != null && dur > 0) x.fine = piuMinuti(t, dur); }
+    else if (col === "sonno") { x.inizio = t; if (e.end?.dateTime) x.fine = oraLocale(new Date(e.end.dateTime)); }
+    else x[k] = t;
+    cambiata = true;
+  } else if (col === "sonno" && e.end?.dateTime && oraLocale(new Date(e.end.dateTime)) !== x.fine) { x.fine = oraLocale(new Date(e.end.dateTime)); cambiata = true; }
+  x.calUpdated = e.updated; x.calSig = "";   // l'app riscrive l'evento nel suo formato
+  if (cambiata) x.updatedAt = Date.now();
+  return cambiata;
+}
+/* evento scritto a mano: che voci contiene? (vuoto = non è un pasto/pannolino/…: può essere una visita) */
+const RE_VISITA = /visita|pediatr|lopez|dott|dr\.?ssa|medic|controllo|vaccin|bilancio|ostetric|consultori|ecograf|esam|prelievo|analisi|ospedal|pronto soccorso|specialist|appuntament|screening|otorino|oculist|ortoped|cardiolog|neurolog|dermatolog|chirurg|ambulatori/;
+function vociDaEvento(e) {
+  const t = senzaAccenti(e.summary || ""), tutto = senzaAccenti(`${e.summary || ""} ${e.description || ""}`);
+  if (!t.trim() || RE_VISITA.test(t)) return [];
+  const ini = e.start?.dateTime ? new Date(e.start.dateTime) : null, fin = e.end?.dateTime ? new Date(e.end.dateTime) : null;
+  const quando = ini ? oraLocale(ini) : null, data = ini ? oggiISO(ini) : e.start?.date || null;
+  const durata = ini && fin ? Math.round((fin - ini) / 60000) : null;
+  const n = re => { const m = t.match(re); return m ? num(m[1]) : null; };
+  const out = [];
+  /* pasto */
+  const sembraPasto = /poppat|seno|allatt|tetta|\bsx\b|\bdx\b|sinistr|destr|biberon|latte|formula|aggiunta|rinforzo|\d\s*ml\b|\bml\b|pasto|mangiat|ciucciat/.test(t) && !/vitamina/.test(t);
+  if (quando && sembraPasto) {
+    let minSx = n(/(?:\bsx|sinistr\w*)\s*:?\s*(\d+)/) ?? n(/(\d+)\s*(?:min\w*|'|′)?\s*(?:a\s*)?(?:\bsx\b|sinistr)/) ?? 0;
+    let minDx = n(/(?:\bdx|destr\w*)\s*:?\s*(\d+)/) ?? n(/(\d+)\s*(?:min\w*|'|′)?\s*(?:a\s*)?(?:\bdx\b|destr)/) ?? 0;
+    const ml = n(/(\d+)\s*ml\b/) ?? n(/(?:biberon|formula|aggiunta|rinforzo|latte)\D{0,14}?(\d{2,3})\b/);
+    if (!minSx && !minDx && /poppat|seno|allatt|tetta|ciucciat|\bsx\b|\bdx\b|sinistr|destr/.test(t)) {
+      const m = n(/(\d+)\s*(?:min|'|′)/) ?? (durata && durata <= 120 ? durata : null);
+      if (m) { if (/\bdx\b|destr/.test(t) && !/\bsx\b|sinistr/.test(t)) minDx = m; else if (/\bsx\b|sinistr/.test(t) && !/\bdx\b|destr/.test(t)) minSx = m; else { minSx = Math.ceil(m / 2); minDx = m - minSx; } }
+    }
+    const minuti = minSx + minDx || null, seno = minSx && minDx ? "entrambi" : minSx ? "sx" : minDx ? "dx" : "";
+    out.push({ col: "pasti", dati: { quando, fine: minuti ? piuMinuti(quando, minuti) : "", seno, minuti, minSx: minSx || null, minDx: minDx || null, primo: "", cambio: "", finito: seno === "entrambi" ? "" : seno,
+      ml: ml || null, latte: ml ? (/materno|tirato/.test(t) ? "materno" : "artificiale") : "", note: !minuti && !ml ? "Dal calendario: " + (e.summary || "") : "" } });
+  }
+  /* pannolino */
+  const cacca = /cacc|feci|scaric|popo|evacu/.test(t), pipi = /\bpip|bagnat/.test(t) || (/pannolin/.test(t) && !cacca);
+  if (quando && (pipi || cacca)) {
+    const colore = /mecon|\bner/.test(t) ? "meconio" : /senape/.test(t) ? "senape" : /verd/.test(t) ? "verde" : /giall/.test(t) ? "giallo" : /marron/.test(t) ? "marrone" : /bianc|grig|chiar|stucco/.test(t) ? "chiaro" : /sangu|ross/.test(t) ? "sangue" : "";
+    out.push({ col: "pannolini", dati: { quando, pipi, cacca, colore: cacca ? colore : "", consistenza: cacca ? (/liquid/.test(t) ? "liquida" : /morbid|molle|grumos/.test(t) ? "molle" : /formata/.test(t) ? "formata" : /\bdur/.test(t) ? "dura" : "") : "", note: "" } });
+  }
+  /* farmaci */
+  if (quando && /vitamina\s*d\b|\bvit\.?\s*d\b/.test(t)) out.push({ col: "dosi", dati: { farmaco: VIT_D, dose: "", quando } });
+  else if (quando && /tachipirina|paracetamolo|ibuprofene|nurofen|farmaco|medicin|sciroppo|gocce|supposta|antibiotic|simeticone|probiotic/.test(t))
+    out.push({ col: "dosi", dati: { farmaco: (e.summary || "").replace(/^[^\p{L}\d]+/u, "").trim(), dose: "", quando } });
+  /* febbre */
+  const tm = t.match(/\b(3[4-9]|4[0-2])[.,](\d)\b/);
+  if (quando && ((tm && /febbre|temp|°|grad/.test(tutto)) || /febbre/.test(t))) out.push({ col: "diario", dati: { quando, temp: tm ? num(tm[1] + "." + tm[2]) : null, sintomi: [], note: tm ? "" : (e.summary || "") } });
+  /* peso */
+  const pm = t.match(/peso\D{0,6}(\d+(?:[.,]\d+)?)\s*(kg|gr?\b)?/);
+  if (data && pm) { let v = num(pm[1]); if ((pm[2] && pm[2] !== "kg") || v > 100) v = v / 1000; if (v > 1 && v < 30) out.push({ col: "misure", dati: { data, peso: Math.round(v * 1000) / 1000, note: "" } }); }
+  /* sonno */
+  if (quando && fin && durata > 10 && /dorm|nanna|sonno|addorment|pisolin/.test(t)) out.push({ col: "sonno", dati: { inizio: quando, fine: oraLocale(fin), note: "" } });
+  return out;
+}
+/* crea le voci di un evento scritto a mano; la prima resta collegata all'evento (che l'app riscrive nel suo formato) */
+function creaVociDaEvento(e, voci) {
+  let nuove = 0;
+  voci.forEach((v, i) => {
+    const k = campoTempo(v.col);
+    let x = attivi(v.col).find(y => y[k] === v.dati[k] && (v.col !== "pannolini" || (!!y.pipi === v.dati.pipi && !!y.cacca === v.dati.cacca)) && (v.col !== "dosi" || y.farmaco === v.dati.farmaco));
+    if (!x) { x = { id: uid(), creato: Date.now(), creatoDa: G.email || "", chi: "dal calendario", ...v.dati, dalCalendario: true, updatedAt: Date.now() }; S[v.col].push(x); nuove++; }
+    if (i === 0 && !x.calEventId) Object.assign(x, { calEventId: e.id, calSig: "", calUpdated: "", updatedAt: Date.now() });
+  });
+  return nuove;
+}
+
 function apriNotte() {
   if (soloLettura()) return toast("Sei in sola lettura");
   let el = document.getElementById("notte");
