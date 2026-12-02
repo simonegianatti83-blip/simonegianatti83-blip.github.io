@@ -610,8 +610,9 @@ async function caricaAllegatiInSospeso() {
    diventano visite dell'app; se l'evento viene spostato o cancellato nel calendario,
    la visita si aggiorna o diventa "annullata". I promemoria creati dall'app e gli
    eventi ricorrenti (es. vitamina D) non vengono importati. */
+const senzaAccenti = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function tipoDaTesto(t) {
-  t = (t || "").toLowerCase();
+  t = senzaAccenti(t);
   return /ostetric/.test(t) && /domicil|casa/.test(t) ? "ostetrica" : /consultori/.test(t) ? "consultorio" : /ostetric/.test(t) ? "ostetrica" : /bilancio/.test(t) ? "bilancio" : /pediatr|lopez|erba|masa/.test(t) ? "pediatra" : /vaccin|esavalente|pneumococ|meningococ|rotavirus|mprv/.test(t) ? "vaccino"
     : /pronto soccorso|\bps\b/.test(t) ? "ps" : /ricover/.test(t) ? "ricovero" : /esam|prelievo|analisi|ecograf|radiograf|\brx\b|ecg/.test(t) ? "esami"
     : /ospedal|day hospital/.test(t) ? "ospedale" : /visita|specialist|controllo|otorino|oculist|cardiolog|ortoped|dermatolog|neurolog|allergolog/.test(t) ? "specialista" : "altro";
@@ -1023,6 +1024,7 @@ function vVisite() {
   l = filtroVis.quando === "future" ? l.filter(v => v.data >= oggi).sort((a, b) => (a.data + a.ora).localeCompare(b.data + b.ora))
     : l.filter(v => filtroVis.quando === "tutte" || v.data < oggi).sort((a, b) => (b.data + b.ora).localeCompare(a.data + a.ora));
   return `${bannerGoogle()}
+  ${googleAttivo() ? `<div class="small muted" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span style="flex:1">📅 Le visite scritte nel calendario “${NOME_CALENDARIO}” entrano qui da sole.${SY.ultimo ? ` Ultimo controllo: ${new Date(SY.ultimo).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : ""}</span><button type="button" class="btn sm" data-act="sync">🔄 Aggiorna ora</button></div>` : ""}
   ${cardDomande()}
   <div class="toolbar">
     <input type="search" id="qVis" placeholder="Cerca (es. otorino, febbre…)" value="${esc(filtroVis.q)}">
@@ -1175,7 +1177,7 @@ function vImpostazioni() {
     ${cid ? `<div class="btns"><button type="button" class="btn sm bad" data-act="scollega">Scollega Google da questo telefono</button></div>` : ""}
   </div>
   </div></div>
-  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v36</div>`;
+  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v37</div>`;
 }
 function istruzioniGoogle() {
   return `<ol class="steps small">
@@ -1757,7 +1759,7 @@ async function importaDaCalendario() {
     for (const id of scelti) {
       const e = ev.find(x => x.id === id), s = e.start.dateTime ? new Date(e.start.dateTime) : parseISO(e.start.date);
       const fine = e.end?.dateTime ? new Date(e.end.dateTime) : null;
-      const testo = (e.summary || "").toLowerCase();
+      const testo = senzaAccenti(e.summary);
       const tipo = /consultori/.test(testo) ? "consultorio" : /ostetric/.test(testo) ? "ostetrica" : /pediatr|lopez|bilancio/.test(testo) ? "pediatra" : /vaccin/.test(testo) ? "vaccino" : /esam|prelievo|analisi/.test(testo) ? "esami" : /ospedal|pronto/.test(testo) ? "ospedale" : "specialista";
       S.visite.push({ id: uid(), tipo, data: oggiISO(s), ora: e.start.dateTime ? `${pad(s.getHours())}:${pad(s.getMinutes())}` : "", durata: fine ? Math.max(15, Math.round((fine - s) / 60000)) : 30,
         stato: s < new Date() ? "fatta" : "programmata", luogo: e.location || "", medico: tipo === "pediatra" ? PEDIATRA.nome : "", motivo: e.summary || "", note: e.description ? e.description.replace(/<[^>]+>/g, " ").slice(0, 1000) : "",
@@ -1950,6 +1952,18 @@ function rinfrescaConFocus(id) {
 $("#btnSync").addEventListener("click", () => clientId() ? sincronizza(true) : vai("impostazioni"));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && googleAttivo() && tokenValido()) sincronizza(false); });
 setInterval(() => { if (document.visibilityState === "visible" && googleAttivo() && tokenValido()) sincronizza(false); }, 90000);
+/* accesso Google scaduto (dura un'ora): al primo tocco nell'app ci si ricollega da soli,
+   così le novità del calendario e dell'altro genitore arrivano senza dover premere "Accedi".
+   (Google apre la finestra di accesso solo dopo un tocco: per questo non può avvenire da solo.) */
+let riaccessoTentato = 0;
+document.addEventListener("click", e => {
+  if (!googleAttivo() || tokenValido() || SY.inCorso || !ls.get("giaAutorizzato", false)) return;
+  const notte = document.getElementById("notte"); if (notte && !notte.hidden) return;   // di notte niente finestre
+  if (e.target.closest && e.target.closest("[data-act=sync], [data-act=collega], #btnSync")) return;
+  if (Date.now() - riaccessoTentato < 10 * 60000) return;
+  riaccessoTentato = Date.now();
+  sincronizza(true);
+}, true);
 setInterval(() => { if (["home", "pediatra", "salute"].includes(vista) && !sheet.open) render(); }, 60000);
 
 /* =====================================================================
@@ -1978,6 +1992,7 @@ async function controllaInbox() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   if (googleAttivo() && tokenValido()) sincronizza(false);
+  else if (googleAttivo()) caricaGIS().catch(() => {});   // pronto per ricollegarsi al primo tocco
   await avvioExtra();
   await controllaInbox();
   if (new URLSearchParams(location.search).has("ricevuto")) history.replaceState(null, "", location.pathname);
