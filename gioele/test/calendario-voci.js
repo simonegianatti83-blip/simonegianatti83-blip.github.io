@@ -39,7 +39,7 @@ async function mock(ctx, email) {
   const c = await b.newContext({ ...devices['iPhone 13'], timezoneId: 'Europe/Rome' }); await mock(c, 'simone@x.it');
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/gioele/#cid=123-abc.apps.googleusercontent.com'); await p.waitForTimeout(300);
-  await p.evaluate(async () => { ls.set('noBannerInstalla', true); Object.assign(S.profilo, { nascita: '2026-11-22', updatedAt: Date.now() }); await salva(false); });
+  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.config.diarioSemplice = false; Object.assign(S.profilo, { nascita: '2026-11-22', updatedAt: Date.now() }); await salva(false); });
   await p.click('[data-act=collega]'); await p.waitForTimeout(1500);
   const o = await p.evaluate(() => oggiISO()), ev = (id, summary, ini, fine) => { cal.events[id] = { summary, start: ini.length === 10 ? { date: ini } : { dateTime: `${o}T${ini}:00+01:00` }, end: fine.length === 10 ? { date: fine } : { dateTime: `${o}T${fine}:00+01:00` }, updated: new Date().toISOString(), status: 'confirmed' }; };
   // eventi scritti a mano nel calendario Gioele

@@ -15,7 +15,7 @@ const { chromium, devices } = require('playwright');
   const p2 = await apri('2026-11-28T21:00:00+01:00'); await p2.goto('http://localhost:8765/gioele/'); await p2.waitForTimeout(400);
   console.log('alle 21 tema:', await p2.evaluate(() => document.documentElement.dataset.theme));
   // scelta manuale da Altro
-  await p2.evaluate(() => { ls.set('noBannerInstalla', true); vai('impostazioni'); });
+  await p2.evaluate(() => { ls.set('noBannerInstalla', true); S.config.diarioSemplice = false; vai('impostazioni'); });
   await p2.click('[data-act=tema][data-tema=chiaro]'); console.log('scelto sempre chiaro alle 21:', await p2.evaluate(() => document.documentElement.dataset.theme + ' ' + ls.get('tema')));
   await p2.click('[data-act=tema][data-tema=scuro]'); console.log('scelto sempre scuro:', await p2.evaluate(() => document.documentElement.dataset.theme));
   await p2.click('[data-act=tema][data-tema=sistema]'); console.log('come il telefono:', await p2.evaluate(() => String(document.documentElement.dataset.theme)));
@@ -24,7 +24,7 @@ const { chromium, devices } = require('playwright');
   await p2.evaluate(() => { apriNotte(); applicaTema(); }); console.log('notte aperta:', await p2.evaluate(() => document.documentElement.dataset.theme));
   await p2.evaluate(() => chiudiNotte()); console.log('notte chiusa alle 21:', await p2.evaluate(() => document.documentElement.dataset.theme));
   // pasti: 4 biberon pieni + 2 poppate, poi poca integrazione
-  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.profilo.nascita = '2026-11-22';
+  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.config.diarioSemplice = false; S.profilo.nascita = '2026-11-22';
     const h = ['01:00', '04:30', '08:00', '11:00']; h.forEach((o, i) => S.pasti.push({ id: 'b' + i, quando: '2026-11-28T' + o, ml: 60, latte: 'artificiale', updatedAt: 1 }));
     S.pasti.push({ id: 's1', quando: '2026-11-28T02:30', seno: 'sx', minSx: 15, minuti: 15, updatedAt: 1 }, { id: 's2', quando: '2026-11-28T09:30', seno: 'entrambi', minSx: 10, minDx: 8, minuti: 18, updatedAt: 1 });
     await salva(false); sezSalute = 'pasti'; vai('salute'); });

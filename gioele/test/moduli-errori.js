@@ -3,7 +3,7 @@ const { chromium, devices } = require('playwright');
   const b = await chromium.launch(); const p = await (await b.newContext({ ...devices['iPhone 13'], hasTouch: true })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text())); p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/gioele/'); await p.waitForTimeout(400);
-  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.profilo.nascita = '2026-11-22'; await salva(false); });
+  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.config.diarioSemplice = false; S.profilo.nascita = '2026-11-22'; await salva(false); });
   await p.click('[data-tab=home]'); await p.tap('[data-act=nuovo-pasto] >> nth=0'); await p.waitForTimeout(200);
   // 1) salvo senza niente -> errore visibile sul campo ml
   await p.tap('button[value=ok]'); await p.waitForTimeout(300);

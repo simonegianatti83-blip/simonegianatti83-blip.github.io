@@ -148,7 +148,7 @@ function vPasti() {
       <div class="slot"><span>Oggi</span><b>🤱 ${oggi.poppate} poppate${oggi.minuti ? ` (${oggi.minuti} min)` : ""} · 🍼 ${oggi.rinforzi} biberon${oggi.ml ? ` (${oggi.ml} ml)` : ""}</b></div>
       ${ultimo ? `<div class="slot"><span>Ultimo pasto</span><b>${traQuanto(da)} fa (${ultimo.quando.slice(11)})</b></div>` : ""}
       ${ultimo ? `<div style="margin-top:8px">${rigaProssimoPasto(true)}</div>` : ""}
-      <div class="btns"><button type="button" class="btn pri" data-act="nuovo-pasto">🍼 Segna un pasto</button><button type="button" class="btn" data-act="blocco-apri">📋 Più voci insieme</button>${ultimo ? `<button type="button" class="btn" data-act="ripeti-pasto">🔁 Ripeti l'ultimo</button>` : ""}<button type="button" class="btn sm" data-act="pasti-regola">⚙️ Regola</button><button type="button" class="btn sm" data-act="resoconto-pasti">📄 PDF per l'ostetrica</button><button type="button" class="btn sm" data-act="notte-apri">🌙 Notte</button></div>
+      <div class="btns"><button type="button" class="btn pri" data-act="nuovo-pasto">🍼 Segna un pasto</button><button type="button" class="btn" data-act="blocco-apri">📋 Più voci insieme</button>${ultimo ? `<button type="button" class="btn" data-act="ripeti-pasto">🔁 Ripeti l'ultimo</button>` : ""}<button type="button" class="btn sm" data-act="pasti-regola">⚙️ Regola</button><button type="button" class="btn sm" data-act="resoconto-pasti">📄 PDF per l'ostetrica</button><button type="button" class="btn sm" data-act="notte-apri">🌙 Notte</button><button type="button" class="btn sm" data-act="diario-semplice">✅ Torna al diario giornaliero</button></div>
     </div>
     ${boxCronometro()}
     ${boxPannolini()}
@@ -410,6 +410,10 @@ async function allineaPastiCalendario(cal) {
 async function allineaProssimoPasto(cal) {
   if (regolaPasti().avvisoPasto === false) return;
   const j = await gapi(`${CAL}/calendars/${cal}/events?${qs({ privateExtendedProperty: "gioele=prossimoPasto", maxResults: 10, singleEvents: true })}`);
+  if (diarioSemplice()) {   // senza registrazione dei pasti non c'è un "prossimo pasto" da ricordare
+    for (const e of (j.items || []).filter(e => e.status !== "cancelled")) { try { await gapi(`${CAL}/calendars/${cal}/events/${e.id}`, { method: "DELETE" }); } catch {} }
+    return;
+  }
   const evs = (j.items || []).filter(e => e.status !== "cancelled");
   for (const e of evs.slice(1)) { try { await gapi(`${CAL}/calendars/${cal}/events/${e.id}`, { method: "DELETE" }); } catch {} }
   const d = prossimoPasto(), ev0 = evs[0];
@@ -480,12 +484,17 @@ async function segnaVitaminaD() {
 }
 /* riquadro in Home */
 function cardHomePasti() {
+  if (diarioSemplice()) return cardHomeGiornata();
   if (!S.profilo.nascita || giorniDiVita() > 400) return "";
   const r = regolaPasti(), oggi = giornata(oggiISO()), ultimo = pastiOrd()[0], p = poppataInCorso();
   return `${rigaProssimoPasto(true)}${cardVitaminaD()}<div class="notice info small" data-act="vai-salute" data-sez="pasti" style="cursor:pointer">🍼 <b>Ultime 24 ore: 🤱 ${ultime24().poppate} poppate (indicate ~${ultime24().poppateIndicate}) · 🍼 ${ultime24().biberon}/${r.pastiMin} biberon di formula</b>${oggi.ml ? ` · oggi ${oggi.ml} ml` : ""} · indicati <b>${mlPerPasto()} ml</b> a pasto (${etGiorno()})${ultimo ? `<br>Ultimo pasto: ${traQuanto(Date.now() - daOraLocale(ultimo.quando))} fa` : ""}<br>🧷 Oggi 💧 ${pannoliniGiorno(oggiISO()).pipi} pipì · 💩 ${pannoliniGiorno(oggiISO()).cacca} cacche${statoCacca().livello === "allarme" ? ` · <b>⚠️ nessuna cacca da più di ${CACCA_MAX_ORE} ore</b>` : ""}${p ? `<br>⏱️ Poppata in corso (seno ${p.seno === "sx" ? "sinistro" : "destro"})` : ""}</div>`;
 }
 async function azionePasti(act, b) {
   switch (act) {
+    case "giorno-segna": await segnaGiorno(b.dataset.d, b.dataset.k, b.dataset.v === "1"); return true;
+    case "giorno-vai": giornoScelto = b.dataset.d; if (sheet.open) sheet.close(); if (vista !== "salute") { sezSalute = "pasti"; ls.set("sezSalute", "pasti"); vai("salute"); } else render(); return true;
+    case "diario-dettagliato": S.config.diarioSemplice = false; await salva(); toast("Registrazione dettagliata di pasti e pannolini"); return true;
+    case "diario-semplice": S.config.diarioSemplice = true; await salva(); toast("✅ Diario giornaliero semplice"); return true;
     case "nuovo-pasto": formPasto(); return true;
     case "vitd-data": await segnaVitaminaD(); return true;
     case "pannolino-rapido": await pannolinoRapido(b.dataset.tipo); return true;
@@ -503,3 +512,68 @@ async function azionePasti(act, b) {
   }
   return false;
 }
+
+/* =====================================================================
+   DIARIO GIORNALIERO SEMPLICE: cacca, pipì e pasti regolari (sì / no)
+   Sostituisce la registrazione dettagliata di poppate, biberon e pannolini,
+   che resta disponibile (Salute → Giornata → "Registrazione dettagliata").
+   ===================================================================== */
+const diarioSemplice = () => S.config.diarioSemplice !== false;
+const VOCI_GIORNO = [["cacca", "💩", "Cacca regolare"], ["pipi", "💧", "Pipì regolare"], ["pasti", "🍼", "Pasti regolari"]];
+let giornoScelto = null;
+const giornataDi = iso => attivi("giornate").find(g => g.data === iso);
+const isoPiu = (iso, n) => { const d = parseISO(iso); d.setDate(d.getDate() + n); return oggiISO(d); };
+async function segnaGiorno(iso, k, v) {
+  const g = giornataDi(iso), val = g && g[k] === v ? null : v;   // ritoccare la stessa scelta la toglie
+  salvaVoce("giornate", g, { ...(g ? {} : { data: iso }), [k]: val, chi: mioNome(), updatedAt: Date.now() });
+  await salva();
+}
+function rigaVoceGiorno(iso, g, [k, ico, et]) {
+  const v = g ? g[k] : null;
+  return `<div class="slot" style="align-items:center;gap:8px"><span style="font-size:16.5px"><b>${ico} ${et}</b></span><span class="btns" style="margin:0;flex-wrap:nowrap">
+    <button type="button" class="btn sm ${v === true ? "pri" : ""}" data-act="giorno-segna" data-d="${iso}" data-k="${k}" data-v="1" aria-pressed="${v === true}">✓ Sì</button>
+    <button type="button" class="btn sm ${v === false ? "bad" : ""}" data-act="giorno-segna" data-d="${iso}" data-k="${k}" data-v="0" aria-pressed="${v === false}" ${v === false ? 'style="background:var(--bad);color:#fff;border-color:var(--bad)"' : ""}>✗ No</button></span></div>`;
+}
+function avvisiGiorno(iso) {
+  const g = giornataDi(iso), ieri = giornataDi(isoPiu(iso, -1)); if (!g) return "";
+  const a = [];
+  if (g.pipi === false) a.push(`<div class="notice bad small">💧 Pipì non regolare: almeno 1 pipì ogni 24 ore. Se passano 24 ore senza, sentite la pediatra.</div>`);
+  if (g.cacca === false && ieri?.cacca === false) a.push(`<div class="notice warn small">💩 Cacca non regolare per due giorni di fila: per la pediatra 1 cacca ogni 24-48 ore è nella norma, oltre sentitela.</div>`);
+  if (g.pasti === false) a.push(`<div class="notice warn small">🍼 Pasti non regolari: se Gioele mangia molto meno del solito, è molto sonnolento o bagna pochi pannolini, sentite la pediatra.</div>`);
+  return a.join("");
+}
+const segnoGiorno = (x, k) => x?.[k] === true ? "✅" : x?.[k] === false ? "❌" : "–";
+function vGiornata() {
+  const oggi = oggiISO(), nascita = S.profilo.nascita || "";
+  const iso = giornoScelto && giornoScelto <= oggi && giornoScelto >= nascita ? giornoScelto : oggi, g = giornataDi(iso);
+  const giorni = []; for (let i = 0; i < 14; i++) { const d = isoPiu(oggi, -i); if (nascita && d < nascita) break; giorni.push(d); }
+  return `${cardVitaminaD()}
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:8px">
+        <button type="button" class="btn sm" data-act="giorno-vai" data-d="${isoPiu(iso, -1)}" aria-label="Giorno prima" ${nascita && iso <= nascita ? "disabled" : ""}>‹</button>
+        <div style="flex:1;text-align:center"><b style="font-size:17px">${iso === oggi ? "Oggi" : dataBreve(iso)}</b>${nascita ? `<div class="tiny">${etGiorno(iso)}</div>` : ""}</div>
+        <button type="button" class="btn sm" data-act="giorno-vai" data-d="${isoPiu(iso, 1)}" aria-label="Giorno dopo" ${iso >= oggi ? "disabled" : ""}>›</button>
+      </div>
+      ${VOCI_GIORNO.map(v => rigaVoceGiorno(iso, g, v)).join("")}
+      <label class="f">Note del giorno<input type="text" id="giornoNote" data-d="${iso}" value="${esc(g?.note || "")}" placeholder="es. un po' di rigurgito dopo la poppata serale"></label>
+      ${g?.chi ? `<div class="tiny" style="margin-top:6px">Segnato da ${esc(g.chi)}</div>` : ""}
+      ${avvisiGiorno(iso)}
+    </div>
+    <h2>Ultimi giorni</h2>
+    <div class="card" style="padding:4px 12px">${giorni.map(d => { const x = giornataDi(d); return `<div class="slot" data-act="giorno-vai" data-d="${d}" style="cursor:pointer${d === iso ? ";font-weight:700" : ""}"><span>${d === oggi ? "Oggi" : dataBreve(d)}${x?.note ? ` <span class="tiny">📝</span>` : ""}</span><span>💩 ${segnoGiorno(x, "cacca")} · 💧 ${segnoGiorno(x, "pipi")} · 🍼 ${segnoGiorno(x, "pasti")}</span></div>`; }).join("")}</div>
+    <div class="btns"><button type="button" class="btn sm" data-act="resoconto-pasti">📄 PDF per l'ostetrica</button><button type="button" class="btn sm" data-act="diario-dettagliato">Registrazione dettagliata (poppate, biberon, pannolini)</button></div>
+    <div class="tiny">Ogni giorno segna se cacca, pipì e pasti sono stati regolari; ritocca la stessa scelta per toglierla. Indicazioni: almeno 1 pipì ogni 24 ore; 1 cacca ogni 24-48 ore è nella norma.</div>`;
+}
+function cardHomeGiornata() {
+  const oggi = oggiISO(), g = giornataDi(oggi);
+  return `${cardVitaminaD()}<div class="card"><div style="display:flex;align-items:baseline"><b style="flex:1">✅ Oggi</b><a href="#" class="small" data-act="vai-salute" data-sez="pasti">Diario ›</a></div>
+    ${VOCI_GIORNO.map(v => rigaVoceGiorno(oggi, g, v)).join("")}${avvisiGiorno(oggi)}</div>`;
+}
+/* nota del giorno: si salva quando si esce dal campo */
+document.addEventListener("change", async e => {
+  if (e.target.id !== "giornoNote" || soloLettura()) return;
+  const iso = e.target.dataset.d, g = giornataDi(iso), note = e.target.value.trim();
+  if (!g && !note) return;
+  salvaVoce("giornate", g, { ...(g ? {} : { data: iso }), note, chi: mioNome(), updatedAt: Date.now() });
+  await salva(); toast("📝 Nota salvata");
+});

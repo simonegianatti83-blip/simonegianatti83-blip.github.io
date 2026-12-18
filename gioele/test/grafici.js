@@ -4,7 +4,7 @@ const { chromium, devices } = require('playwright');
   const b = await chromium.launch(); const p = await (await b.newContext({ ...devices['iPhone 13'], timezoneId: 'Europe/Rome' })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/gioele/'); await p.waitForTimeout(400);
-  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.profilo.nascita = '2026-11-22'; const o = oggiISO();
+  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.config.diarioSemplice = false; S.profilo.nascita = '2026-11-22'; const o = oggiISO();
     S.pasti.push({ id: 'a', quando: o + 'T08:00', ml: 60, latte: 'artificiale', updatedAt: 1 }, { id: 'b', quando: o + 'T09:00', seno: 'sx', minSx: 15, minuti: 15, updatedAt: 1 });
     S.misure.push({ id: 'm1', data: '2026-11-22', peso: 3.45, updatedAt: 1 }, { id: 'm2', data: o, peso: 3.5, updatedAt: 1 });
     S.diario.push({ id: 'f1', quando: o + 'T07:00', temp: 38.3, sintomi: ['tosse'], updatedAt: 1 });

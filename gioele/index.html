@@ -373,7 +373,7 @@ const fileDel = k => idb("file", "readwrite", s => s.delete(k));
    STATO
    ===================================================================== */
 /* raccolte sincronizzate (per ogni voce vince la modifica più recente) */
-const COLLEZIONI = ["visite", "documenti", "chiusure", "misure", "check", "farmaci", "dosi", "diario", "tappe", "domande", "spese", "pasti", "pannolini", "sonno"];
+const COLLEZIONI = ["visite", "documenti", "chiusure", "misure", "check", "farmaci", "dosi", "diario", "tappe", "domande", "spese", "pasti", "pannolini", "sonno", "giornate"];
 function statoVuoto() {
   return { v: 1, profilo: { nome: "Gioele", updatedAt: 0 }, ...Object.fromEntries(COLLEZIONI.map(k => [k, []])), config: {} };
 }
@@ -912,6 +912,7 @@ function render() {
   const el = $("#vista");
   el.innerHTML = ({ home: vHome, visite: vVisite, salute: vSalute, documenti: vDocumenti, pediatra: vPediatra, impostazioni: vImpostazioni }[vista] || vHome)();
   aggiornaBadge();
+  document.querySelector(".notte-btn")?.classList.toggle("hidden", typeof diarioSemplice === "function" && diarioSemplice());
   if (["documenti", "home", "salute"].includes(vista)) caricaMiniature();
   if (vista === "impostazioni") riempiAccessi();
 }
@@ -1186,7 +1187,7 @@ function vImpostazioni() {
     ${cid ? `<div class="btns"><button type="button" class="btn sm bad" data-act="scollega">Scollega Google da questo telefono</button></div>` : ""}
   </div>
   </div></div>
-  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v38</div>`;
+  <div class="tiny" style="text-align:center;margin-top:18px">Gioele · v39</div>`;
 }
 function istruzioniGoogle() {
   return `<ol class="steps small">
@@ -1913,7 +1914,7 @@ document.addEventListener("click", async e => {
   }
 });
 document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => vai(b.dataset.tab)));
-const AZIONI_SCRITTURA = new Set(["nuova-visita", "blocco-apri", "elimina-misura", "nuova-visita-ost", "nuova-visita-cons", "nuova-visita-ped", "nota-consulto", "nuova-chiusura", "togli-chiusura", "aggiungi-domanda", "domanda-fatta", "nuova-misura", "nuova-dose",
+const AZIONI_SCRITTURA = new Set(["nuova-visita", "giorno-segna", "diario-dettagliato", "diario-semplice", "blocco-apri", "elimina-misura", "nuova-visita-ost", "nuova-visita-cons", "nuova-visita-ped", "nota-consulto", "nuova-chiusura", "togli-chiusura", "aggiungi-domanda", "domanda-fatta", "nuova-misura", "nuova-dose",
   "nuova-febbre", "nuova-spesa", "nuovo-pers", "doc-per-visita", "farmaci-abituali", "scatta-nuovo", "pdf-nuovo", "condividi-silvia", "importa", "importa-cal", "nuova-visita-bil", "elimina-voce", "nuovo-pasto", "vitd-data", "ripeti-pasto", "sonno-dorme", "sonno-sveglio", "sonno-nuovo", "pg-spunta", "notte-poppata", "notte-fine-poppata", "notte-biberon", "notte-ripeti", "notte-pann", "pannolino-rapido", "nuovo-pannolino", "poppata-avvia", "poppata-cambia", "poppata-fine", "pasti-regola", "pasti-nascita", "elimina-visita", "elimina-doc"]);
 function vai(tab) { vista = tab; ls.set("tab", tab); render(); window.scrollTo(0, 0); }
 $("#fab").addEventListener("click", () => {
@@ -1928,9 +1929,9 @@ $("#fab").addEventListener("click", () => {
       <button type="button" class="btn" data-act="scatta-nuovo">📷 Fotografa un referto</button>
       <button type="button" class="btn" data-act="pdf-nuovo">📄 Carica un PDF / file</button>
       <button type="button" class="btn" data-act="nuovo-pers">🪪 Documento personale (nascita, tessera, identità…)</button>
-      <button type="button" class="btn" data-act="nuovo-pasto">🍼 Pasto (poppata / rinforzo)</button>
+      ${diarioSemplice() ? `<button type="button" class="btn" data-act="giorno-vai" data-d="${oggiISO()}">✅ Diario di oggi (cacca, pipì, pasti)</button>` : `<button type="button" class="btn" data-act="nuovo-pasto">🍼 Pasto (poppata / rinforzo)</button>
       <button type="button" class="btn" data-act="nuovo-pannolino">🧷 Pannolino (pipì / cacca)</button>
-      <button type="button" class="btn" data-act="blocco-apri">📋 Più pasti e pannolini insieme</button>
+      <button type="button" class="btn" data-act="blocco-apri">📋 Più pasti e pannolini insieme</button>`}
       <button type="button" class="btn" data-act="nuova-dose">💊 Ho dato un farmaco</button>
       <button type="button" class="btn" data-act="nuova-febbre">🌡️ Febbre / sintomi</button>
       <button type="button" class="btn" data-act="nuova-misura">📏 Peso e misure</button>

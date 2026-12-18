@@ -4,7 +4,7 @@ const { chromium, devices } = require('playwright');
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   let promptRisp = '1234'; p.on('dialog', d => d.type() === 'prompt' ? d.accept(promptRisp) : d.accept());
   await p.goto('http://localhost:8765/gioele/'); await p.waitForTimeout(400);
-  await p.evaluate(async () => { ls.set('noBannerInstalla', true); ls.set('mioNome', 'Simone'); S.profilo.nascita = '2026-11-22';
+  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.config.diarioSemplice = false; ls.set('mioNome', 'Simone'); S.profilo.nascita = '2026-11-22';
     const o = oggiISO(); S.pasti.push({ id: 'p1', quando: o + 'T06:00', fine: o + 'T06:20', seno: 'sx', minuti: 20, minSx: 20, finito: 'sx', updatedAt: 1 }, { id: 'p2', quando: o + 'T09:30', seno: '', ml: 40, latte: 'artificiale', updatedAt: 1 }); await salva(false); vai('home'); });
   // modalità notte
   await p.tap('.top [data-act=notte-apri]'); await p.waitForTimeout(150);
