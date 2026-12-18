@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
   // scadenza vicina per vedere l'avviso
   await p.evaluate(async () => { const d = docPersonali().find(x => x.categoria === 'tessera'); d.scadenza = oggiISO(new Date(Date.now() + 20 * 864e5)); d.updatedAt = Date.now(); await salva(false); });
   await p.click('[data-tab=home]'); await p.waitForTimeout(200);
-  const h = await p.evaluate(() => { const el = [...document.querySelectorAll('h2')].find(x => x.textContent === 'Documenti personali'); el.scrollIntoView(); return el.nextElementSibling.textContent.replace(/\s+/g, ' '); });
+  const h = await p.evaluate(() => (document.querySelector('#vista').textContent.match(/📌 Da fare.*?(?=Prossime visite|$)/s) || ['niente da fare'])[0].replace(/\s+/g, ' '));
   console.log('home:', h); await p.screenshot({ path: 'p_home.png' });
   console.log('errori:', errs); await b.close();
 })();
