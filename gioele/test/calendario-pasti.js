@@ -38,7 +38,7 @@ async function mock(ctx, email) {
   const apri = async (email) => { const c = await b.newContext({ ...devices['iPhone 13'] }); await mock(c, email); const p = await c.newPage(); p.on('pageerror', e => errs.push(email + ' ' + e.message)); p.on('dialog', d => d.accept()); return p; };
   const p1 = await apri('simone@x.it');
   await p1.goto('http://localhost:8765/gioele/#cid=123-abc.apps.googleusercontent.com'); await p1.waitForTimeout(300);
-  await p1.evaluate(async () => { ls.set('noBannerInstalla', true); Object.assign(S.profilo, { nascita: '2026-11-22', updatedAt: Date.now() }); await salva(false); });
+  await p1.evaluate(async () => { ls.set('noBannerInstalla', true); S.config.diarioSemplice = false; Object.assign(S.profilo, { nascita: '2026-11-22', updatedAt: Date.now() }); await salva(false); });
   await p1.click('[data-act=collega]'); await p1.waitForTimeout(1500);
   console.log('Simone:', await p1.textContent('#btnSync'));
   console.log('promemoria nel calendario:', Object.values(cal.events).map(e => e.summary + ' ' + e.start.date).join(' | '));

@@ -721,13 +721,13 @@ async function pdfEmergenza() {
 const SEZ_SALUTE = { pasti: "🍼 Pasti e pannolini", sonno: "😴 Sonno", crescita: "📏 Crescita", vaccini: "💉 Vaccini", bilanci: "🩺 Bilanci", screening: "👶 Screening", farmaci: "💊 Farmaci", febbre: "🌡️ Febbre", tappe: "⭐ Tappe", pratiche: "📋 Primi giorni" };
 let sezSalute = ls.get("sezSalute", "pasti");
 function vSalute() {
-  const viste = { pasti: vPasti, sonno: vSonno, pratiche: vPrimiGiorni, crescita: vCrescita, vaccini: vVaccini, bilanci: vBilanci, screening: vScreening, farmaci: vFarmaci, febbre: vFebbre, tappe: vTappe };
+  const viste = { pasti: diarioSemplice() ? vGiornata : vPasti, sonno: vSonno, pratiche: vPrimiGiorni, crescita: vCrescita, vaccini: vVaccini, bilanci: vBilanci, screening: vScreening, farmaci: vFarmaci, febbre: vFebbre, tappe: vTappe };
   return `${typeof bannerGoogle === "function" ? bannerGoogle() : ""}
-    <div class="chips-sez">${Object.entries(SEZ_SALUTE).map(([k, t]) => `<button type="button" class="btn sm ${k === sezSalute ? "pri" : ""}" data-act="sez-salute" data-sez="${k}" ${k === sezSalute ? 'aria-current="true"' : ""}>${t}</button>`).join("")}</div>
+    <div class="chips-sez">${Object.entries(SEZ_SALUTE).map(([k, t]) => `<button type="button" class="btn sm ${k === sezSalute ? "pri" : ""}" data-act="sez-salute" data-sez="${k}" ${k === sezSalute ? 'aria-current="true"' : ""}>${k === "pasti" && diarioSemplice() ? "✅ Giornata" : t}</button>`).join("")}</div>
     ${(viste[sezSalute] || vCrescita)()}`;
 }
 function fabSalute() {
-  ({ pasti: () => formPasto(), sonno: () => formSonno(), pratiche: () => toast("Spunta le voci dell'elenco quando sono fatte"), crescita: () => formMisura(), vaccini: () => formVisita({}, { tipo: "vaccino" }), bilanci: () => formVisita({}, { tipo: "bilancio" }), screening: () => formDoc(),
+  ({ pasti: () => diarioSemplice() ? toast("Segna cacca, pipì e pasti con i tasti Sì / No") : formPasto(), sonno: () => formSonno(), pratiche: () => toast("Spunta le voci dell'elenco quando sono fatte"), crescita: () => formMisura(), vaccini: () => formVisita({}, { tipo: "vaccino" }), bilanci: () => formVisita({}, { tipo: "bilancio" }), screening: () => formDoc(),
     farmaci: () => formDose(), febbre: () => formFebbre(), tappe: () => formTappa() }[sezSalute] || (() => formMisura()))();
 }
 /* salva una voce nuova o modificata in una raccolta */
@@ -742,10 +742,10 @@ function cardHomeSalute() {
   const dosi24 = attivi("dosi").filter(d => Date.now() - daOraLocale(d.quando) < 864e5);
   const ap = domandeAperte().length;
   return `<div class="btns" style="margin-top:4px">
-      <button type="button" class="btn pri" data-act="nuovo-pasto">🍼 Pasto</button>
-      <button type="button" class="btn" data-act="nuovo-pannolino">🧷 Pannolino</button>
+      ${diarioSemplice() ? "" : `<button type="button" class="btn pri" data-act="nuovo-pasto">🍼 Pasto</button>
+      <button type="button" class="btn" data-act="nuovo-pannolino">🧷 Pannolino</button>`}
       <button type="button" class="btn" data-act="${typeof sonnoInCorso === "function" && sonnoInCorso() ? "sonno-sveglio" : "sonno-dorme"}">${typeof sonnoInCorso === "function" && sonnoInCorso() ? "☀️ Sveglio" : "😴 Dorme"}</button>
-      <button type="button" class="btn" data-act="notte-apri">🌙 Notte</button>
+      ${diarioSemplice() ? "" : `<button type="button" class="btn" data-act="notte-apri">🌙 Notte</button>`}
       <button type="button" class="btn" data-act="nuova-dose">💊 Farmaco</button>
       <button type="button" class="btn" data-act="nuova-febbre">🌡️ Febbre</button>
       <button type="button" class="btn" data-act="nuova-misura">📏 Misure</button>

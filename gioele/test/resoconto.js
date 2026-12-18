@@ -4,7 +4,7 @@ const { chromium, devices } = require('playwright');
   const b = await chromium.launch(); const p = await (await b.newContext({ ...devices['iPhone 13'], timezoneId: 'Europe/Rome' })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/gioele/'); await p.waitForTimeout(400);
-  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.profilo.nascita = '2026-11-22';
+  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.config.diarioSemplice = false; S.profilo.nascita = '2026-11-22';
     const g = n => oggiISO(new Date(Date.now() - n * 864e5));
     S.pasti.push({ id: 'p1', quando: g(1) + 'T08:00', seno: 'entrambi', primo: 'dx', minSx: 10, minDx: 12, minuti: 22, ml: 40, latte: 'artificiale', chi: 'Silvia', updatedAt: 1 },
       { id: 'p2', quando: g(1) + 'T12:00', ml: 60, latte: 'artificiale', updatedAt: 1 }, { id: 'p3', quando: g(0) + 'T07:00', ml: 30, latte: 'materno', updatedAt: 1 },

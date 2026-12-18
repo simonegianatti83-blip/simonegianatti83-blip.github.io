@@ -385,8 +385,8 @@ function formBlocco() {
    - un evento scritto a mano (es. "Pipì", "Biberon 60 ml", "Seno sx 10 dx 12",
      "Vitamina D", "Febbre 38,2", "Peso 3,6 kg", "Dorme") diventa la voce giusta.
    ===================================================================== */
-const VOCI_CAL = ["pannolini", "dosi", "diario", "sonno", "misure"];
-const campoTempo = col => col === "sonno" ? "inizio" : col === "misure" ? "data" : "quando";
+const VOCI_CAL = ["pannolini", "dosi", "diario", "sonno", "misure", "giornate"];
+const campoTempo = col => col === "sonno" ? "inizio" : col === "misure" || col === "giornate" ? "data" : "quando";
 const DESCR_VOCE = "Dall'app Gioele: se sposti o cancelli questo evento, cambia anche nell'app.";
 const giornoDopo = d => { const x = parseISO(d); x.setDate(x.getDate() + 1); return oggiISO(x); };
 const kgTesto = v => fmt(v, 3).replace(/0+$/, "").replace(/,$/, "") + " kg";
@@ -402,6 +402,7 @@ function eventoVoce(col, x) {
   if (col === "dosi") return /vitamina\s*d/i.test(x.farmaco || "") ? null : ev(`💊 Gioele – ${x.farmaco || "farmaco"}${x.dose ? " " + x.dose : ""}`, x.quando, piuMinuti(x.quando, 5), "3");
   if (col === "diario") return ev(`🌡️ Gioele – ${[x.temp && fmt(x.temp, 1) + "°", (x.sintomi || []).join(", "), !x.temp && !(x.sintomi || []).length && x.note].filter(Boolean).join(" · ") || "annotazione"}`, x.quando, piuMinuti(x.quando, 5), "11");
   if (col === "sonno") return x.fine && x.fine > x.inizio ? ev(`😴 Gioele – dorme ${hhmmDurata(durataMin(x))}`, x.inizio, x.fine, "9") : null;
+  if (col === "giornate") { const t = VOCI_GIORNO.filter(([k]) => x[k] === true || x[k] === false).map(([k, , et]) => `${et.split(" ")[0].toLowerCase()} ${x[k] ? "✓" : "✗"}`).join(" · "); return (t || x.note) && x.data ? ev(`✅ Gioele – ${t || "nota del giorno"}`, x.data, giornoDopo(x.data), "10") : null; }
   if (col === "misure") { const t = [x.peso && "peso " + kgTesto(x.peso), x.lunghezza && fmt(x.lunghezza, 1) + " cm", x.testa && "testa " + fmt(x.testa, 1) + " cm"].filter(Boolean).join(" · "); return t && x.data ? ev(`📏 Gioele – ${t}`, x.data, giornoDopo(x.data), "2") : null; }
   return null;
 }
@@ -441,7 +442,7 @@ function mappaVociCalendario() {
   for (const col of ["pasti", ...VOCI_CAL]) for (const x of S[col] || []) if (x.calEventId) m.set(x.calEventId, { col, x });
   return m;
 }
-const tempoDaEvento = (e, col) => col === "misure" ? (e.start?.date || (e.start?.dateTime ? oggiISO(new Date(e.start.dateTime)) : null)) : (e.start?.dateTime ? oraLocale(new Date(e.start.dateTime)) : null);
+const tempoDaEvento = (e, col) => col === "misure" || col === "giornate" ? (e.start?.date || (e.start?.dateTime ? oggiISO(new Date(e.start.dateTime)) : null)) : (e.start?.dateTime ? oraLocale(new Date(e.start.dateTime)) : null);
 /* evento collegato: spostato o cancellato nel calendario → si aggiorna la voce. Restituisce true se cambiata. */
 function aggiornaVoceDaEvento(e, { col, x }) {
   if (x.deleted) return false;
@@ -506,12 +507,13 @@ function vociDaEvento(e) {
 }
 /* crea le voci di un evento scritto a mano; la prima resta collegata all'evento (che l'app riscrive nel suo formato) */
 function creaVociDaEvento(e, voci) {
-  let nuove = 0;
-  voci.forEach((v, i) => {
+  let nuove = 0, collegata = false;
+  voci.forEach(v => {
+    if (diarioSemplice() && ["pasti", "pannolini"].includes(v.col)) return;   // con il diario semplice non si registrano singoli pasti e pannolini
     const k = campoTempo(v.col);
     let x = attivi(v.col).find(y => y[k] === v.dati[k] && (v.col !== "pannolini" || (!!y.pipi === v.dati.pipi && !!y.cacca === v.dati.cacca)) && (v.col !== "dosi" || y.farmaco === v.dati.farmaco));
     if (!x) { x = { id: uid(), creato: Date.now(), creatoDa: G.email || "", chi: "dal calendario", ...v.dati, dalCalendario: true, updatedAt: Date.now() }; S[v.col].push(x); nuove++; }
-    if (i === 0 && !x.calEventId) Object.assign(x, { calEventId: e.id, calSig: "", calUpdated: "", updatedAt: Date.now() });
+    if (!collegata && !x.calEventId) { Object.assign(x, { calEventId: e.id, calSig: "", calUpdated: "", updatedAt: Date.now() }); collegata = true; }
   });
   return nuove;
 }
@@ -701,7 +703,7 @@ async function avvioExtra() {
   mostraBlocco();
   const az = h.get("azione");
   if (az) { history.replaceState(null, "", location.pathname); await eseguiAzioneDaLink(az, h); render(); }
-  else if (ls.get("notteAperta", false)) apriNotte();
+  else if (ls.get("notteAperta", false)) { if (diarioSemplice()) ls.set("notteAperta", false); else apriNotte(); }
 }
 window.addEventListener("hashchange", async () => {
   const h = new URLSearchParams(location.hash.slice(1)), az = h.get("azione");

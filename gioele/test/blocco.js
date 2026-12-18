@@ -4,7 +4,7 @@ const { chromium, devices } = require('playwright');
   const b = await chromium.launch(); const p = await (await b.newContext({ ...devices['iPhone 13'], timezoneId: 'Europe/Rome' })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/gioele/'); await p.waitForTimeout(400);
-  await p.evaluate(async () => { ls.set('noBannerInstalla', true); ls.set('mioNome', 'Simone'); S.profilo.nascita = '2026-11-22'; await salva(false); sezSalute = 'pasti'; vai('salute'); });
+  await p.evaluate(async () => { ls.set('noBannerInstalla', true); S.config.diarioSemplice = false; ls.set('mioNome', 'Simone'); S.profilo.nascita = '2026-11-22'; await salva(false); sezSalute = 'pasti'; vai('salute'); });
   await p.click('[data-act=blocco-apri] >> nth=0'); await p.waitForTimeout(100);
   console.log('foglio:', await p.textContent('#sheetTitolo'), '| righe iniziali:', await p.locator('.rigaBlocco').count());
   const n = async i => p.locator('.rigaBlocco').nth(i).getAttribute('data-n');

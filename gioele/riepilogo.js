@@ -333,6 +333,8 @@ async function creaRiepilogoPdf({ da, allegati, note, avanzamento }) {
           return [`${dIt(g.iso)}\n${etGiorno(g.iso)}`, String(g.n), `${g.poppate}${g.minuti ? " (" + g.minuti + ")" : ""}`, `${g.rinforzi}${g.ml ? " (" + g.ml + ")" : ""}`, g.obiettivo ? g.obiettivo + " ml" : "", String(pn.pipi), `${pn.cacca}${col ? "\n" + col : ""}`]; }));
     }
   }
+  /* diario giornaliero semplice: ultimi 14 giorni */
+  scriviDiarioGiornate(w, oggiISO(new Date(Date.now() - 13 * 864e5)), oggiISO(), "Diario giornaliero (ultimi 14 giorni)");
   /* ultimi 30 giorni: febbre, sintomi, farmaci */
   if (typeof diarioOrd === "function") {
     const da30 = Date.now() - 30 * 864e5;
@@ -439,6 +441,17 @@ function datiResoconto(da, a) {
   return { da, a, giorni, pasti, pann, seno, form, mat, perGiorno, cacche, interv, somma, latteDi,
     coloriCacca: conta(cacche, "colore", COLORI_CACCA), consistenze: conta(cacche, "consistenza", CONSISTENZE) };
 }
+/* diario giornaliero semplice (cacca, pipì e pasti regolari) */
+function scriviDiarioGiornate(w, da, a, titolo) {
+  const l = (S.giornate || []).filter(g => !g.deleted && g.data >= da && g.data <= a).sort((x, y) => x.data.localeCompare(y.data));
+  if (!l.length) return false;
+  const sn = v => v === true ? "sì" : v === false ? { t: "no", bold: true, color: w.col.bad } : "–";
+  const conta = k => `${l.filter(g => g[k] === true).length} sì, ${l.filter(g => g[k] === false).length} no`;
+  w.titolo(titolo, `Segnato dai genitori giorno per giorno. Cacca regolare: ${conta("cacca")} · pipì regolare: ${conta("pipi")} · pasti regolari: ${conta("pasti")}.`);
+  w.tabella([{ t: "Giorno", w: .2 }, { t: "Cacca regolare", w: .15 }, { t: "Pipì regolare", w: .15 }, { t: "Pasti regolari", w: .15 }, { t: "Note", w: .35 }],
+    l.map(g => [`${dIt(g.data)}${S.profilo.nascita && typeof etGiorno === "function" ? "\n" + etGiorno(g.data) : ""}`, sn(g.cacca), sn(g.pipi), sn(g.pasti), g.note || ""]));
+  return true;
+}
 async function creaResocontoPasti({ da, a, note }) {
   const lib = await caricaPdfLib();
   const pdf = await lib.PDFDocument.create();
@@ -469,6 +482,9 @@ async function creaResocontoPasti({ da, a, note }) {
     }
   }
 
+  const conGiornate = scriviDiarioGiornate(w, D.da, D.a, "Diario giornaliero");
+  if (!conGiornate && !D.pasti.length && !D.pann.length) w.testo("Nessun dato segnato nel periodo scelto.", { size: 10 });
+  if (D.pasti.length || D.pann.length) {
   w.titolo("Riepilogo per tipo", `Totali del periodo e media al giorno (${ng} ${ng === 1 ? "giorno" : "giorni"}).`);
   const minSx = D.somma(D.seno, x => x.minSx), minDx = D.somma(D.seno, x => x.minDx), minTot = D.somma(D.seno, minutiPasto);
   const mlF = D.somma(D.form, x => x.ml), mlM = D.somma(D.mat, x => x.ml);
@@ -501,6 +517,7 @@ async function creaResocontoPasti({ da, a, note }) {
     if (!voci.length) continue;
     w.spazio(50); w.testo(`${dIt(iso)} – ${etGiorno(iso)}`, { bold: true, size: 10, gap: 4 });
     w.tabella([{ t: "Ora", w: .1 }, { t: "Tipo", w: .22 }, { t: "Dettagli", w: .53 }, { t: "Chi", w: .15 }], voci.map(v => [v.q.slice(11, 16), v.tipo, v.det || "", v.chi || ""]));
+  }
   }
   const tot = pdf.getPageCount();
   pdf.getPages().forEach((pg, i) => pg.drawText(pdfTesto(`Gioele – resoconto pasti e pannolini – pagina ${i + 1} di ${tot}`), { x: w.M, y: 22, size: 7.5, font: f, color: w.col.muted }));
