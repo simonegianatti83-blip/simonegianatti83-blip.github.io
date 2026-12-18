@@ -720,10 +720,23 @@ async function pdfEmergenza() {
    ===================================================================== */
 const SEZ_SALUTE = { pasti: "🍼 Pasti e pannolini", sonno: "😴 Sonno", crescita: "📏 Crescita", vaccini: "💉 Vaccini", bilanci: "🩺 Bilanci", screening: "👶 Screening", farmaci: "💊 Farmaci", febbre: "🌡️ Febbre", tappe: "⭐ Tappe", pratiche: "📋 Primi giorni" };
 let sezSalute = ls.get("sezSalute", "pasti");
+/* sezioni utili adesso: le altre restano dietro "⋯ Altre" */
+function sezioniUtili() {
+  const g = giorniDiVita() ?? 0, tutte = Object.keys(SEZ_SALUTE);
+  const nasc = k => {
+    if (k === "pratiche") return g > 90 || (typeof PRIMI_GIORNI !== "undefined" && PRIMI_GIORNI.every(x => stato(x.k)?.fatto));
+    if (k === "screening") return SCREENING.every(x => stato(x.k)?.esito);
+    if (k === "sonno") return diarioSemplice() && !attivi("sonno").length && !(typeof sonnoInCorso === "function" && sonnoInCorso());
+    return false;
+  };
+  const ordine = ["pasti", "crescita", "farmaci", "febbre", "vaccini", "bilanci", "sonno", "tappe", "screening", "pratiche"].filter(k => tutte.includes(k));
+  return { visibili: ordine.filter(k => !nasc(k) || k === sezSalute), nascoste: ordine.filter(k => nasc(k) && k !== sezSalute) };
+}
+let mostraTutteSez = false;
 function vSalute() {
   const viste = { pasti: diarioSemplice() ? vGiornata : vPasti, sonno: vSonno, pratiche: vPrimiGiorni, crescita: vCrescita, vaccini: vVaccini, bilanci: vBilanci, screening: vScreening, farmaci: vFarmaci, febbre: vFebbre, tappe: vTappe };
   return `${typeof bannerGoogle === "function" ? bannerGoogle() : ""}
-    <div class="chips-sez">${Object.entries(SEZ_SALUTE).map(([k, t]) => `<button type="button" class="btn sm ${k === sezSalute ? "pri" : ""}" data-act="sez-salute" data-sez="${k}" ${k === sezSalute ? 'aria-current="true"' : ""}>${k === "pasti" && diarioSemplice() ? "✅ Giornata" : t}</button>`).join("")}</div>
+    <div class="chips-sez">${(() => { const u = sezioniUtili(); return [...u.visibili, ...(mostraTutteSez ? u.nascoste : [])].map(k => [k, SEZ_SALUTE[k]]); })().map(([k, t]) => `<button type="button" class="btn sm ${k === sezSalute ? "pri" : ""}" data-act="sez-salute" data-sez="${k}" ${k === sezSalute ? 'aria-current="true"' : ""}>${k === "pasti" && diarioSemplice() ? "✅ Giornata" : t}</button>`).join("")}${sezioniUtili().nascoste.length ? `<button type="button" class="btn sm" data-act="sez-tutte">${mostraTutteSez ? "‹ Meno" : `⋯ Altre (${sezioniUtili().nascoste.length})`}</button>` : ""}</div>
     ${(viste[sezSalute] || vCrescita)()}`;
 }
 function fabSalute() {
@@ -737,18 +750,18 @@ function salvaVoce(col, vecchia, dati) {
 }
 /* home: riquadri rapidi */
 function cardHomeSalute() {
-  const prossimi = promemoriaDovuti().filter(p => p.data <= oggiISO(new Date(Date.now() + 45 * 864e5))).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 3);
+  const prossimi = promemoriaDovuti().filter(p => p.data > oggiISO(new Date(Date.now() + 14 * 864e5)) && p.data <= oggiISO(new Date(Date.now() + 45 * 864e5))).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 3);   // quelli entro 14 giorni sono già in "Da fare"
   const ultimaT = diarioOrd().find(x => x.temp && Date.now() - daOraLocale(x.quando) < 2 * 864e5);
   const dosi24 = attivi("dosi").filter(d => Date.now() - daOraLocale(d.quando) < 864e5);
   const ap = domandeAperte().length;
   return `<div class="btns" style="margin-top:4px">
       ${diarioSemplice() ? "" : `<button type="button" class="btn pri" data-act="nuovo-pasto">🍼 Pasto</button>
       <button type="button" class="btn" data-act="nuovo-pannolino">🧷 Pannolino</button>`}
-      <button type="button" class="btn" data-act="${typeof sonnoInCorso === "function" && sonnoInCorso() ? "sonno-sveglio" : "sonno-dorme"}">${typeof sonnoInCorso === "function" && sonnoInCorso() ? "☀️ Sveglio" : "😴 Dorme"}</button>
+      ${diarioSemplice() && !(typeof sonnoInCorso === "function" && sonnoInCorso()) && !attivi("sonno").length ? "" : `<button type="button" class="btn" data-act="${typeof sonnoInCorso === "function" && sonnoInCorso() ? "sonno-sveglio" : "sonno-dorme"}">${typeof sonnoInCorso === "function" && sonnoInCorso() ? "☀️ Sveglio" : "😴 Dorme"}</button>`}
       ${diarioSemplice() ? "" : `<button type="button" class="btn" data-act="notte-apri">🌙 Notte</button>`}
       <button type="button" class="btn" data-act="nuova-dose">💊 Farmaco</button>
       <button type="button" class="btn" data-act="nuova-febbre">🌡️ Febbre</button>
-      <button type="button" class="btn" data-act="nuova-misura">📏 Misure</button>
+      <button type="button" class="btn" data-act="nuova-misura">📏 Peso e misure</button>
       <button type="button" class="btn bad" data-act="emergenza">🆘 Emergenze</button></div>
     ${cardHomePasti()}
     ${ultimaT || dosi24.length ? `<div class="notice ${ultimaT?.temp >= 38 ? "warn" : "info"} small" data-act="vai-salute" data-sez="${dosi24.length ? "farmaci" : "febbre"}" style="cursor:pointer">${ultimaT ? `🌡️ Ultima temperatura: <b>${fmt(ultimaT.temp, 1)}°</b> ${quandoBreve(ultimaT.quando)}. ` : ""}${dosi24.length ? `💊 ${dosi24.length} ${dosi24.length === 1 ? "dose" : "dosi"} nelle ultime 24 ore, l'ultima: ${esc(dosiOrd()[0].farmaco)} ${quandoBreve(dosiOrd()[0].quando)}${dosiOrd()[0].chi ? " (" + esc(dosiOrd()[0].chi) + ")" : ""}.` : ""}</div>` : ""}
@@ -762,6 +775,7 @@ async function azioneSalute(act, b, e) {
   if (await azionePasti(act, b)) return true;
   switch (act) {
     case "sez-salute": sezSalute = b.dataset.sez; ls.set("sezSalute", sezSalute); render(); return true;
+    case "sez-tutte": mostraTutteSez = !mostraTutteSez; render(); return true;
     case "vai-salute": sezSalute = b.dataset.sez; ls.set("sezSalute", sezSalute); vai("salute"); return true;
     case "ind-crescita": ls.set("indCrescita", b.dataset.ind); render(); return true;
     case "nuova-misura": formMisura(); return true;
